@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="app-base" content="__APP_BASE__">
+  <title>MyWellife</title>
+</head>
+<body>
+  <div id="app">
+    <main id="app-startup" data-entry="__APP_ENTRY__" aria-label="MyWellife">
+      <div id="startup-pending" role="status" aria-label="加载页面">
+        <div class="startup-login login-page">
+          <section class="login-card" aria-hidden="true">
+            <span class="brand-mark">W</span><h1>MyWellife</h1>
+            <span class="startup-line startup-heading"></span>
+            <span class="startup-line"></span><span class="startup-line"></span>
+            <span class="startup-line startup-action"></span>
+          </section>
+        </div>
+        <div class="startup-workspace" aria-hidden="true">
+          <header class="topbar"><span class="brand"><span class="brand-mark">W</span>MyWellife</span></header>
+          <aside class="sidebar"><span class="startup-line"></span><span class="startup-line"></span><span class="startup-line"></span></aside>
+          <div class="content"><span class="startup-line startup-heading"></span><div class="surface"><span class="startup-line"></span></div></div>
+        </div>
+      </div>
+      <section id="startup-failure" hidden role="alert" class="surface">
+        <h1>工作台暂不可用</h1>
+        <a href="">重新加载</a>
+      </section>
+      <noscript>请启用 JavaScript 后重新加载 MyWellife。</noscript>
+    </main>
+  </div>
+  <script src="/assets/startup.js"></script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

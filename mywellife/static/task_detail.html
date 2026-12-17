@@ -1,0 +1,71 @@
+<p><a class="btn btn-outline-primary" href="{{base_path}}tasks/">返回任务管理</a></p>
+<section class="card card-body secondary-panel mb-3" aria-labelledby="task-title">
+  <h2 class="mt-0" id="task-title">任务详情</h2>
+  {{schedule_conflict}}
+  <p>当前状态：<strong>{{status}}</strong></p>
+  <form action="{{base_path}}tasks/{{task_id}}/status/" method="post">
+    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+    <div class="field">
+      <label for="task-status">执行状态</label>
+      <select class="form-control" id="task-status" name="status">{{status_options}}</select>
+    </div>
+    <button class="btn btn-primary" type="submit">保存状态</button>
+  </form>
+  <section class="card card-body secondary-panel mb-3" aria-labelledby="priority-title">
+    <h3 id="priority-title">四象限标记</h3>
+    <p>当前结果：<strong>{{priority_label}}</strong></p>
+    {{priority_reasons}}
+    <form action="{{base_path}}tasks/{{task_id}}/priority-inputs/" method="post" aria-labelledby="priority-inputs-title">
+      <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+      <h4 id="priority-inputs-title">重要性与即时响应</h4>
+      <div class="field">
+        <label for="value-basis">价值依据</label>
+        <textarea class="form-control" id="value-basis" name="value_basis" rows="3">{{value_basis}}</textarea>
+      </div>
+      <div class="choice">
+        <input id="immediate-response" name="immediate_response" type="checkbox" value="true"{{immediate_checked}}>
+        <label for="immediate-response">需要立即响应</label>
+      </div>
+      <button class="btn btn-primary" type="submit">保存重要性与即时响应</button>
+    </form>
+    <form action="{{base_path}}tasks/{{task_id}}/next-action/" method="post" aria-labelledby="next-action-title">
+      <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+      <h4 id="next-action-title">明确的下一步</h4>
+      <div class="field">
+        <label for="next-action">完成本任务后继续推进的一句具体行动</label>
+        <textarea class="form-control" id="next-action" name="next_action" rows="2">{{next_action}}</textarea>
+      </div>
+      <button class="btn btn-primary" type="submit">保存下一步</button>
+    </form>
+    <form action="{{base_path}}tasks/{{task_id}}/priority-override/" method="post" aria-labelledby="priority-override-title">
+      <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+      <h4 id="priority-override-title">手动调整四象限</h4>
+      <div class="field">
+        <label for="priority-override">调整结果</label>
+        <select class="form-control" id="priority-override" name="priority_override">{{priority_override_options}}</select>
+      </div>
+      <button class="btn btn-primary" type="submit">保存四象限调整</button>
+    </form>
+  </section>
+  <section class="card card-body secondary-panel mb-3" aria-labelledby="task-dates-title">
+    <h3 id="task-dates-title">执行安排与期限</h3>
+    <p class="text-body-secondary">计划执行日是准备做的日期；到期时间是最迟完成时间，分别保存。</p>
+  <form action="{{base_path}}tasks/{{task_id}}/planned-date/" method="post">
+    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+    <div class="field">
+      <label for="planned-date">计划执行日</label>
+      <input class="form-control" id="planned-date" name="planned_date" type="date" value="{{planned_date}}">
+    </div>
+    <button class="btn btn-primary" type="submit">保存计划执行日</button>
+  </form>
+  <form action="{{base_path}}tasks/{{task_id}}/due-at/" method="post">
+    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+    <div class="field">
+      <label for="due-at">到期时间</label>
+      <input class="form-control" id="due-at" name="due_at" type="datetime-local" value="{{due_at}}">
+    </div>
+    <button class="btn btn-primary" type="submit">保存到期时间</button>
+  </form>
+  </section>
+  {{source_context}}
+</section>

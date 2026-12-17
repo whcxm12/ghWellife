@@ -1,0 +1,12 @@
+<section class="card card-body">
+  <h2>确认完成：{{task_title}}</h2>
+  <p>系统按实际完成日加 {{interval}} 天计算下次到期日。本次预计下次到期日为 <strong>{{next_due}}</strong>。跨日后请返回今日计划重新确认。</p>
+  <form action="{{base_path}}daily-plan/tasks/{{task_id}}/complete/" method="post">
+    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+    <input type="hidden" name="plan_date" value="{{plan_date}}">
+    <input type="hidden" name="version" value="{{version}}">
+    <input type="hidden" name="confirmed" value="yes">
+    <button class="btn btn-primary" type="submit">确认完成</button>
+    <a class="btn btn-outline-secondary" href="{{base_path}}daily-plan/">取消</a>
+  </form>
+</section>

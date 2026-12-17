@@ -1,0 +1,13 @@
+<p><a class="btn btn-outline-primary" href="{{base_path}}tasks/#maintenance-rules-title">返回任务管理</a></p>
+<section class="card card-body secondary-panel mb-3" aria-labelledby="maintenance-rule-title">
+  <h2 class="mt-0" id="maintenance-rule-title">维护规则</h2>
+  <p>维护事项：<strong>{{title}}</strong></p>
+  <p>{{schedule_label}}：{{calendar_rule}}</p>
+  <p>提前生成：{{lead_days}} 天</p>
+  {{rule_settings}}
+  {{completion_rule_controls}}
+</section>
+<section class="card card-body secondary-panel mb-3" aria-labelledby="maintenance-tasks-title">
+  <h2 class="mt-0" id="maintenance-tasks-title">历次维护任务</h2>
+  {{maintenance_tasks}}
+</section>

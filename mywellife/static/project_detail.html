@@ -1,0 +1,42 @@
+<p><a class="btn btn-outline-primary" href="{{base_path}}tasks/">返回任务管理</a></p>
+<section class="card card-body secondary-panel mb-3" aria-labelledby="project-title">
+  <h2 class="mt-0" id="project-title">项目详情</h2>
+  <p>来源想法：{{source_idea}}</p>
+  <p>项目目的：{{purpose}}</p>
+  <p>预期成果：{{expected_outcome}}</p>
+  <p>项目状态：<strong>{{project_status}}</strong></p>
+  <p>已完成任务数：{{completed_task_count}}</p>
+  <p>任务总数：{{task_count}}</p>
+</section>
+<section class="card card-body secondary-panel mb-3" aria-labelledby="project-reopen-title">
+  <h2 class="mt-0" id="project-reopen-title">继续推进项目</h2>
+  <p>需要继续推进时，重新打开项目。已完成的任务和来源记录保留。</p>
+  <form action="{{base_path}}projects/{{project_id}}/reopen/" method="post">
+    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+    <button class="btn btn-outline-primary" type="submit">重新打开项目</button>
+  </form>
+</section>
+<section class="card card-body secondary-panel mb-3" aria-labelledby="project-tasks-title">
+  <h2 class="mt-0" id="project-tasks-title">项目任务</h2>
+  {{project_tasks}}
+  <form action="{{base_path}}projects/{{project_id}}/tasks/" method="post" aria-labelledby="project-tasks-title">
+    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+    <div class="field">
+      <label for="project-task-title">任务内容（必填）</label>
+      <input class="form-control" id="project-task-title" name="title" type="text" required>
+    </div>
+    <button class="btn btn-primary" type="submit">添加项目任务</button>
+  </form>
+</section>
+<section class="card card-body secondary-panel mb-3" aria-labelledby="project-completion-title">
+  <h2 class="mt-0" id="project-completion-title">确认项目完成</h2>
+  <p>请根据是否达到预期成果确认，任务完成数不会自动改变项目状态。</p>
+  <form action="{{base_path}}projects/{{project_id}}/complete/" method="post" aria-labelledby="project-completion-title">
+    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+    <div class="choice">
+      <input id="project-outcome-achieved" name="expected_outcome_achieved" type="checkbox" value="true" required>
+      <label for="project-outcome-achieved">已达到预期成果，确认项目完成</label>
+    </div>
+    <button class="btn btn-primary" type="submit">确认项目完成</button>
+  </form>
+</section>

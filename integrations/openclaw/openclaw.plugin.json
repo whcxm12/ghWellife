@@ -1,0 +1,22 @@
+{
+  "id": "mywellife-bridge",
+  "name": "MyWellife trusted private-chat bridge",
+  "version": "0.1.3",
+  "description": "Current bound MyWellife intent through trusted Feishu ingress.",
+  "activation": {"onStartup": true},
+  "skills": ["./skills"],
+  "hooks": ["reply_dispatch"],
+  "contracts": {"tools": ["mywellife_business"]},
+  "configSchema": {
+    "type": "object", "additionalProperties": false,
+    "properties": {
+      "bindingFile": {"type": "string"},
+      "secretFile": {"type": "string"},
+      "bridgeUrl": {"type": "string"},
+      "inboundMediaRoot": {"type": "string"},
+      "agentId": {"type": "string"},
+      "workspaceDir": {"type": "string"}
+    },
+    "required": ["bindingFile", "secretFile", "bridgeUrl", "inboundMediaRoot", "agentId", "workspaceDir"]
+  }
+}

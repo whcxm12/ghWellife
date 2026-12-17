@@ -1,0 +1,30 @@
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  box-sizing: border-box;
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+  background: #f5f6f8;
+  color: #252631;
+}
+main {
+  width: min(100%, 28rem);
+  box-sizing: border-box;
+  padding: clamp(1.25rem, 5vw, 2.25rem);
+  background: white;
+  border: 1px solid #ececf1;
+  border-radius: 8px;
+}
+h1 { font-size: 1.5rem; }
+p { line-height: 1.5; }
+.brand { color: #6439cb; font-weight: 700; }
+a {
+  display: inline-block;
+  padding: .5rem .75rem;
+  border-radius: 5px;
+  background: #6439cb;
+  color: white;
+}
+a:focus-visible { outline: 3px solid #a48be9; outline-offset: 3px; }

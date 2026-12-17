@@ -1,0 +1,33 @@
+{{settings_error}}
+<section class="card secondary-panel p-3 mb-3" aria-labelledby="ai-model-title">
+  <h2 id="ai-model-title">模型接入</h2>
+  <p>配置 OpenAI 兼容的聊天补全接口。密钥仅用于服务端请求，不会在页面回显。</p>
+  <p>{{model_status}}</p>
+  <form action="{{base_path}}settings/ai/" method="post" aria-labelledby="ai-model-title">
+    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+    <div class="field">
+      <label for="model-name">配置名称（必填）</label>
+      <input class="form-control" id="model-name" name="name" type="text" value="{{model_name}}" required>
+    </div>
+    <div class="field">
+      <label for="model-base-url">聊天补全接口地址（必填）</label>
+      <input class="form-control" id="model-base-url" name="base_url" type="url" value="{{model_base_url}}" autocorrect="off" autocapitalize="none" spellcheck="false" required>
+    </div>
+    <div class="field">
+      <label for="model-api-key">API 密钥（必填）</label>
+      <input class="form-control" id="model-api-key" name="api_key" type="password" autocomplete="new-password" required>
+    </div>
+    <div class="field">
+      <label for="model-id">模型标识（必填）</label>
+      <input class="form-control" id="model-id" name="model" type="text" value="{{model_id}}" autocorrect="off" autocapitalize="none" spellcheck="false" required>
+    </div>
+    <div class="choice">
+      <input class="form-check-input" id="model-auto-summary" name="auto_summary_allowed" type="checkbox" value="true">
+      <label for="model-auto-summary">获准用于自动总结</label>
+    </div>
+    <button class="btn btn-primary" type="submit">保存模型配置</button>
+  </form>
+</section>
+<h2 id="saved-models-title">已保存模型</h2>
+<p>调用顺序从 1 开始；自动总结授权对每个模型独立生效。编辑时密钥留空保留原值。</p>
+{{model_sections}}

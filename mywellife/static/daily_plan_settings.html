@@ -1,0 +1,20 @@
+<details id="plan-settings" class="card secondary-panel"{{settings_open}}>
+  <summary>生成设置</summary>
+  <form action="{{base_path}}daily-plan/settings/" method="post">
+    <p class="form-error" role="alert">{{settings_error}}</p>
+    <input type="hidden" name="csrf_token" value="{{csrf_token}}">
+    <div class="field">
+      <label for="daily-plan-limit">每日件数上限</label>
+      <input class="form-control" id="daily-plan-limit" name="daily_plan_limit" type="number" min="1" value="{{daily_plan_limit}}" required>
+    </div>
+    <div class="field">
+      <label for="big-rock-limit">大石头件数上限</label>
+      <input class="form-control" id="big-rock-limit" name="big_rock_limit" type="number" min="0" value="{{big_rock_limit}}" required>
+    </div>
+    <div class="field">
+      <label for="generation-time">每日生成时点（北京时间）</label>
+      <input class="form-control" id="generation-time" name="generation_time" type="time" value="{{generation_time}}" required>
+    </div>
+    <button class="btn btn-primary" type="submit">保存今日计划设置</button>
+  </form>
+</details>

@@ -1,0 +1,6 @@
+# Generated runtime bytes must match the reproducible build on both CI platforms.
+mywellife/static/frontend/** text eol=lf
+frontend/** text eol=lf
+
+* text=auto eol=lf
+*.ico -text
