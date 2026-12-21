@@ -1,4 +1,5 @@
 export interface Task {
+ weight:number;entry:string;
  source_idea_id?:number;maintenance_rule_id?:number;can_undo:boolean;can_add?:boolean;id:number;title:string;description:string;status:string;project_id:number|null;planned_date:string;due_at:string;version:string;
  value_basis:string;next_action:string;immediate_response:boolean;priority_override:string;priority:Record<string,unknown>;
  overdue:boolean;schedule_conflict:boolean;maintenance?:{title:string;frequency:string;interval_days:number};

@@ -22,8 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / 'docs/quality-matrix.md'
 BROWSER = ROOT / 'test/browser'
 SUITES = ('workbench', 'authentication', 'recovery', 'permissions', 'network_failures',
-          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation')
+          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch')
 VARIANTS = {
+    'task_batch.project_tree': ['1440', '768', '390', '320'],
+    'task_batch.task_create': ['1440', '768', '390', '320'],
+    'task_batch.goal_periods': ['1440', '768', '390', '320'],
+    'task_batch.weekly_schedule': ['1440', '768', '390', '320'],
     'task_navigation.check_columns': ['1440', '768', '390', '320'],
     'task_conflict.check_edit_conflict': ['1440', '768', '390', '320'],
     'plan_history.check_plan_history': ['1440', '768', '390', '320'],

@@ -37,6 +37,10 @@
 |AC-31|P05 P06|R3|TM01|升级重跑保留目标原关联、进度与总结原文，中断后能重新打开原件|plan_history.check_legacy_details test_task_upgrade.test_upgrade_twice_preserves_identity_and_progress test_task_upgrade.test_interrupted_upgrade_reopens_original_and_retries test_task_upgrade.test_non_object_source_must_not_become_empty_workbench|
 |AC-32|P04.1 P07|R3 R4|TM02|双窗口冲突保留输入，丢失回执后核实结果，编辑前后值限本人按事件查阅，撤回受后续状态保护|task_conflict.check_edit_conflict task_conflict.check_same_field_and_session test_task_audit.test_authenticated_web_edit_log_and_csrf_undo test_task_audit.test_edit_and_undo_survive_restart_without_values_in_log test_task_audit.test_later_status_changes_and_aba_prevent_undo test_task_audit.test_project_changes_block_undo_of_transfer recovery.task permissions.task_csrf|
 |AC-33|P01 P03 P04.1 P04.2 P04.3 P04.4 P04.5 P04.6 P05 P06|R1 R7|TM05|桌面手机同序九栏目，旧书签直接恢复，已入计划逾期任务可查，筛选与详情往返，区分删除、无权和不存在|task_navigation.check_columns task_navigation.check_bookmarks task_navigation.check_unknown_result network_failures.read_retry|
+|AC-34|P04.2|R3 R7|TM03|多级项目创建、移动预览、回读及上级限制|task_batch.project_tree test_task_batch.test_project_tree_moves_preserve_subtree_and_source|
+|AC-35|P03 P04.1|R3 R7|TM06|统一任务窗口、失败与连续新建、排期和扩展字段退回|task_batch.task_create test_task_batch.test_full_task_creation_edit_undo_and_validation|
+|AC-36|P05|R3 R7|TM17|五种自然周期、跨月周与跨级关系、查询与层级回读|task_batch.goal_periods test_task_batch.test_goal_periods_and_parents|
+|AC-37|P04.4|R3 R7|TM23|每周多选预览、到期边界与并发重试、历史规则跳过逾期|task_batch.weekly_schedule test_task_batch.test_weekly_schedule_boundaries_and_retries test_task_batch.test_monthly_and_completion_expiry|
 
 ## 使用边界
 

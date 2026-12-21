@@ -201,7 +201,7 @@ def checked_history(pages, base, errors):
 def layouts(page, base):
     from playwright.sync_api import expect
     pages = {'stock/': '持股价值', '': '今日主要任务', 'daily-plan/': '候选任务', 'tasks/': '全部任务',
-             'goals/': '周 / 月目标', 'summaries/': '补写草稿', 'settings/ai/': '模型改动日志',
+             'goals/': '周期目标', 'summaries/': '补写草稿', 'settings/ai/': '模型改动日志',
              'stock/positions/': '持有股', 'stock/trades/': '筛选条件', 'stock/funds/': '现金收支明细',
              'stock/profit/': '区间股票盈亏', 'stock/data/': '六类工作簿导入'}
     count = 0

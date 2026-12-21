@@ -13,6 +13,7 @@ const route=useRoute(),router=useRouter()
 const data=ref<TaskData|null>(null),loading=ref(false),error=ref(''),query=ref(''),filter=ref<'all'|'done'|'rocks'>('all'),showDone=ref(false),selected=ref<number|null>(null)
 const busy=ref(false),notice=ref(''),confirming=ref<{task:Task;version:string;date:string;interval_days:number;completion_date:string;next_due_date:string}|null>(null)
 const settingsOpen=ref(false),settingsError=ref(''),settings=ref({daily_plan_limit:'',big_rock_limit:'',generation_time:''})
+const creating=ref(false)
 const historyDate=ref<string|null>(null),historyTrigger=ref<{ $el:HTMLButtonElement }>()
 const blocked=computed(()=>busy.value||loading.value||!!error.value)
 const pendingRefresh=ref('')
@@ -106,6 +107,7 @@ function choose(value:'all'|'done'|'rocks'){filter.value=value
  <div v-else class="page-heading today-heading">
   <h1>今日计划</h1>
   <div class="heading-actions">
+   <a-button type="primary" :disabled="!data||blocked" @click="creating=true">新建任务</a-button>
    <a-button ref="historyTrigger" :disabled="!data||blocked" @click="historyDate=data?.date??null"><template #icon><IconCalendar/></template>历史计划</a-button>
    <a-button :disabled="!data||blocked" @click="openSettings">生成设置</a-button>
   </div>
@@ -194,7 +196,7 @@ function choose(value:'all'|'done'|'rocks'){filter.value=value
   <a-alert v-if="settingsError" type="error" role="alert">{{settingsError}}</a-alert><form class="task-edit" @submit.prevent="saveSettings"><label for="plan-limit">每日件数上限</label><input id="plan-limit" v-model="settings.daily_plan_limit" type="number" required :disabled="busy"/><label for="rock-limit">大石头件数上限</label><input id="rock-limit" v-model="settings.big_rock_limit" type="number" required :disabled="busy"/><label for="plan-time">每日生成时点（北京时间）</label><input id="plan-time" v-model="settings.generation_time" type="time" required :disabled="busy"/><p class="muted">已有计划保留手动调整，新计划使用新设置。</p><div class="drawer-actions"><a-button :disabled="busy" @click="settingsOpen=false">取消设置</a-button><a-button type="primary" html-type="submit" :loading="busy">保存今日计划设置</a-button></div></form>
  </a-modal>
  <PlanHistory v-if="historyDate!==null" :date="historyDate" @close="closeHistory" @denied="deny"/>
- <TaskDrawer :task="activeTask" :projects="data.projects" :csrf="props.csrf" :loading="loading" :load-error="error"
-   @close="selected=null" @saved="saved" @refresh="refresh" @denied="deny"/>
+ <TaskDrawer :create="creating?'today':''" :date="data.date" :task="activeTask" :projects="data.projects" :csrf="props.csrf" :loading="loading" :load-error="error"
+   @close="selected=null;creating=false" @saved="saved" @refresh="refresh" @denied="deny"/>
  </template>
 </template>

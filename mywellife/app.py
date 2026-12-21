@@ -1010,6 +1010,7 @@ class AppRequestHandler(StockHTTPMixin, FeishuHandlerMixin, DashboardPagesMixin,
                     "calendar_rule": (
                         f'首次到期：{rule["first_due_date"]}；完成后间隔 {rule["interval_days"]} 天'
                         if rule.get("frequency") == "completion_based"
+                        else f'每周 {rule["weekdays"]}' if rule.get("frequency") == "weekly"
                         else f'每月 {rule["day_of_month"]} 日'
                     ),
                     "lead_days": str(rule["lead_days"]),
@@ -1057,6 +1058,7 @@ class AppRequestHandler(StockHTTPMixin, FeishuHandlerMixin, DashboardPagesMixin,
                     f'首次到期 {maintenance_rule["first_due_date"]}，'
                     f'完成后间隔 {maintenance_rule["interval_days"]} 天'
                     if maintenance_rule.get("frequency") == "completion_based"
+                    else f'每周 {maintenance_rule["weekdays"]}' if maintenance_rule.get("frequency") == "weekly"
                     else f'每月 {maintenance_rule["day_of_month"]} 日'
                 )
                 source_context = (
@@ -1179,7 +1181,7 @@ class AppRequestHandler(StockHTTPMixin, FeishuHandlerMixin, DashboardPagesMixin,
                 "goals",
                 replacements={
                     "goal_id": str(goal["id"]),
-                    "period_type": "周目标" if goal["period_type"] == "week" else "月目标",
+                    "period_type": {"year":"年", "quarter":"季", "month":"月", "week":"周", "day":"日"}[goal["period_type"]] + "目标",
                     "period": escape(goal["period"]),
                     "completion_criterion": escape(goal["completion_criterion"]),
                     "kind": GOAL_KIND_LABELS[goal["kind"]],
@@ -1638,6 +1640,7 @@ class AppRequestHandler(StockHTTPMixin, FeishuHandlerMixin, DashboardPagesMixin,
                 f'<span>首次到期：{rule["first_due_date"]}</span>'
                 f'<span>完成后间隔 {rule["interval_days"]} 天</span>'
                 if rule.get("frequency") == "completion_based"
+                else f'<span>每周 {rule["weekdays"]}</span>' if rule.get("frequency") == "weekly"
                 else f'<span>每月 {rule["day_of_month"]} 日</span>'
             )
             + f'<span>提前 {rule["lead_days"]} 天</span>'
@@ -1647,6 +1650,8 @@ class AppRequestHandler(StockHTTPMixin, FeishuHandlerMixin, DashboardPagesMixin,
         return f'<ul class="task-list">{items}</ul>'
 
     def render_maintenance_rule_settings(self, rule):
+        if rule.get("frequency") == "weekly":
+            return f'<a href="{self.base_path}app/maintenance-rules/{rule["id"]}/">编辑每周规则</a>'
         csrf_token = self.get_cookie(CSRF_COOKIE) or ""
         if rule.get("frequency") == "completion_based":
             specific_fields = (

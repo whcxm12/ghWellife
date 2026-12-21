@@ -2,13 +2,16 @@ from copy import deepcopy
 from contextlib import contextmanager
 from .audit import make_event
 from .goal_audit import audited, undo_goal_edit
+from .goal_periods import BEIJING, validated_parent
 from .task_audit import journal
 from .plan_history import plan_history
+from .project_tree import project_fields, tree_version
 from .model_audit import audited_model, undo_model_edit
-from calendar import monthrange
+from . import maintenance_schedule
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 import json
+import math
 import hashlib
 from tempfile import NamedTemporaryFile
 from pathlib import Path
@@ -17,7 +20,7 @@ from urllib.parse import urlsplit
 
 STATUS_LABELS = {"todo": "待办", "in_progress": "进行中", "done": "已完成"}
 GOAL_KIND_LABELS = {"quantitative": "量化", "qualitative": "定性"}
-PROJECT_STATUS_LABELS = {"active": "进行中", "completed": "已完成"}
+PROJECT_STATUS_LABELS = {"not_started": "未开始", "active": "进行中", "completed": "已完成"}
 QUADRANT_LABELS = {
     "important_urgent": "重要且紧急（第一象限）",
     "important_not_urgent": "重要但不紧急（第二象限）",
@@ -41,6 +44,7 @@ def _reserve_existing_ids(data):
             reserve("project", item.get("parent_project_id"))
             reserve("maintenance_rule", item.get("maintenance_rule_id"))
             reserve("goal", item.get("monthly_goal_id"))
+            reserve("goal", item.get("parent_goal_id"))
     for record in (*data["daily_plans"].values(), *data["goals"]):
         for field, values in record.items():
             if field.endswith("task_ids"):
@@ -281,6 +285,30 @@ class TaskManagement:
             self.save()
             return project
 
+    def project_tree_version(self):
+        with self.lock:
+            return tree_version(self.data)
+
+    @journal('create_project')
+    def create_project(self, title, **fields):
+        ident = self.data['next_project_id']
+        values = project_fields(self.list_projects(), ident, title, **fields)
+        project = dict(values, id=ident, source_idea_id=None, status='not_started')
+        self.data['projects'].append(project)
+        self.data['next_project_id'] += 1
+        return project
+
+    @journal('edit_project')
+    def edit_project(self, project_id, version, title, **fields):
+        if version != self.project_tree_version():
+            raise StaleTaskError('Project hierarchy changed')
+        project = self.get_project(project_id)
+        editable = ('purpose', 'description', 'expected_outcome', 'parent_project_id',
+                    'planned_start', 'planned_end')
+        prior = {k: project[k] for k in editable if k in project}
+        project.update(project_fields(self.list_projects(), project_id, title, **(prior | fields)))
+        return project
+
     def list_projects(self):
         return tuple(self.data["projects"])
 
@@ -421,9 +449,20 @@ class TaskManagement:
     def list_deleted_tasks(self):
         return tuple(task for task in self.data["tasks"] if task.get("deleted_at"))
 
-    def edit_task(self, task_id, version, title, description, project_id, planned_date, due_at):
-        """Save the entire editing form atomically against the full task/rule version."""
-        if any(not isinstance(value, str) for value in (version, title, description, planned_date, due_at)):
+    def _task_fields(self, title, description, project_id, planned_date, due_at, **extra):
+        if extra.keys() - {'weight', 'immediate_response', 'value_basis', 'next_action'}:
+            raise ValueError('Unknown task field')
+        weight = extra.get('weight', 1)
+        if type(weight) not in (int, float) or not math.isfinite(weight) or weight <= 0:
+            raise ValueError('请输入大于零的任务权重')
+        if type(extra.get('immediate_response', False)) is not bool:
+            raise ValueError('Invalid immediate response')
+        for key in ('value_basis', 'next_action'):
+            value = extra.get(key, '')
+            if not isinstance(value, str) or len(value) > 10000:
+                raise ValueError('Invalid details')
+            value.encode('utf8')
+        if any(not isinstance(value, str) for value in (title, description, planned_date, due_at)):
             raise ValueError("Text fields must be strings")
         title.encode("utf-8")
         description.encode("utf-8")
@@ -440,23 +479,43 @@ class TaskManagement:
             if len(due_at) != 16:
                 raise ValueError("Invalid due time")
             datetime.strptime(due_at, "%Y-%m-%dT%H:%M")
+        if project_id is not None:
+            try:
+                self.get_project(project_id)
+            except KeyError:
+                raise ValueError("Project does not exist") from None
+        return dict(title=title, description=description, project_id=project_id,
+                    planned_date=planned_date, due_at=due_at, **extra)
+
+    @journal('create_task')
+    def create_task(self, title, description='', project_id=None, planned_date='', due_at='',
+                    weight=1, value_basis='', next_action='', immediate_response=False,
+                    entry='tasks', created_at=None):
+        if entry not in ('today', 'tasks'):
+            raise ValueError('Invalid creation entry')
+        fields = self._task_fields(title, description, project_id, planned_date, due_at,
+                                   weight=weight, value_basis=value_basis, next_action=next_action,
+                                   immediate_response=immediate_response)
+        task = dict(fields, id=self.data['next_task_id'], entry=entry, source_idea_id=None,
+                    priority_override='', status='todo', created_at=created_at or datetime.now().isoformat())
+        self.data['tasks'].append(task)
+        self.data['next_task_id'] += 1
+        return task
+
+    def edit_task(self, task_id, version, title, description, project_id, planned_date, due_at, **extra):
+        """Old clients only update fields included in their original form."""
         with self.lock:
             task = self.get_task(task_id)
             if task.get("deleted_at"):
                 raise KeyError(task_id)
             if version != self.daily_plan_task_version(task_id):
                 raise StaleTaskError("Task changed; refresh before editing")
-            if project_id is not None:
-                try:
-                    self.get_project(project_id)
-                except KeyError:
-                    raise ValueError("Project does not exist") from None
-            fields = dict(title=title, description=description, project_id=project_id,
-                          planned_date=planned_date, due_at=due_at)
-            changed = [key for key, value in fields.items() if task.get(key, "" if key != 'project_id' else None) != value]
+            fields = self._task_fields(title, description, project_id, planned_date, due_at, **extra)
+            defaults = dict(weight=1, immediate_response=False, project_id=None)
+            before = {key: task.get(key, defaults.get(key, '')) for key in fields}
+            changed = [key for key, value in fields.items() if before[key] != value]
             if not changed:
                 return task
-            before = {key: task.get(key, "" if key != 'project_id' else None) for key in fields}
             original = deepcopy(self.data)
             snapshots = deepcopy(self._revision_snapshots)
             try:
@@ -505,7 +564,8 @@ class TaskManagement:
             if not record or "after" not in record:
                 return {}
             changes = {}
-            allowed = {"title", "description", "project_id", "planned_date", "due_at"}
+            allowed = {"title", "description", "project_id", "planned_date", "due_at",
+                       "weight", "immediate_response", "value_basis", "next_action"}
             for key in event["changed_fields"]:
                 if key in allowed and key in record["before"] and key in record["after"]:
                     old, new = record["before"][key], record["after"][key]
@@ -617,11 +677,7 @@ class TaskManagement:
             return hours
 
     def get_task_priority(self, task, now):
-        iso_year, iso_week, _ = now.isocalendar()
-        current_periods = {
-            f"{iso_year}-W{iso_week:02d}",
-            f"{now.year}-{now.month:02d}",
-        }
+        current_periods = {v for k, v in self.get_goal_period_context(now).items() if k.startswith("current_")}
         linked_goals = [
             goal
             for goal in self.data["goals"]
@@ -722,15 +778,10 @@ class TaskManagement:
         kind,
         target_value="",
         monthly_goal_id="",
+        parent_goal_id=None,
     ):
-        if period_type not in ("week", "month"):
-            raise ValueError("Unknown goal period type")
-        if period_type == "week":
-            datetime.strptime(f"{period}-1", "%G-W%V-%u")
-        else:
-            parsed_month = datetime.strptime(period, "%Y-%m")
-            if parsed_month.strftime("%Y-%m") != period:
-                raise ValueError("Invalid goal month")
+        if monthly_goal_id and parent_goal_id:
+            raise ValueError("Choose one parent")
         title = title.strip()
         completion_criterion = completion_criterion.strip()
         if not title or not completion_criterion:
@@ -747,13 +798,11 @@ class TaskManagement:
                 raise ValueError("A finite numeric target is required")
         else:
             target_value = ""
-        linked_monthly_id = None
+        parent = validated_parent(self, period_type, period, int(monthly_goal_id) if monthly_goal_id else parent_goal_id)
         if monthly_goal_id and period_type != "week":
             raise ValueError("Only a weekly goal can link a monthly goal")
-        if monthly_goal_id:
-            linked_monthly_id = int(monthly_goal_id)
-            if self.get_goal(linked_monthly_id)["period_type"] != "month":
-                raise ValueError("A weekly goal can only link a monthly goal")
+        if monthly_goal_id and parent['period_type'] != "month":
+            raise ValueError("A weekly goal can only link a monthly goal")
         with self.lock:
             goal = {
                 "id": self.data["next_goal_id"],
@@ -765,7 +814,8 @@ class TaskManagement:
                 "target_value": target_value,
                 "actual_value": "",
                 "achieved": False,
-                "monthly_goal_id": linked_monthly_id,
+                "parent_goal_id": parent['id'] if parent else None,
+                "monthly_goal_id": parent['id'] if parent and period_type == 'week' and parent['period_type'] == 'month' else None,
                 "task_ids": [],
             }
             self.data["next_goal_id"] += 1
@@ -812,9 +862,17 @@ class TaskManagement:
                 raise ValueError('Only weekly goals link monthly goals')
             if monthly_goal_id is not None and self.get_goal(monthly_goal_id)['period_type'] != 'month':
                 raise ValueError('A monthly goal is required')
-            goal['monthly_goal_id'] = monthly_goal_id
-            self.save()
-            return goal
+            return self.link_goal_parent(goal_id, monthly_goal_id)
+
+    @audited('edit', 'goal', recover=True)
+    def link_goal_parent(self, goal_id, parent_goal_id):
+        goal = self.get_goal(goal_id)
+        parent = validated_parent(self, goal['period_type'], goal['period'], parent_goal_id, goal_id)
+        goal['parent_goal_id'] = parent_goal_id
+        goal['monthly_goal_id'] = (parent_goal_id if parent and goal['period_type'] == 'week'
+                                   and parent['period_type'] == 'month' else None)
+        self.save()
+        return goal
 
     def list_goal_tasks(self, goal_id):
         goal = self.get_goal(goal_id)
@@ -854,11 +912,14 @@ class TaskManagement:
         )
 
     def get_goal_period_context(self, now):
-        today = now.date()
+        today = now.astimezone(BEIJING).date() if now.tzinfo else now.date()
         week_start = today - timedelta(days=today.weekday())
         iso_year, iso_week, _ = today.isocalendar()
         return {
             "current_week": f"{iso_year}-W{iso_week:02d}",
+            "current_day": today.isoformat(),
+            "current_year": f"{today.year:04}",
+            "current_quarter": f"{today.year:04}-Q{(today.month-1)//3+1}",
             "current_month": f"{today.year}-{today.month:02d}",
             "week_start": f"{week_start.isoformat()}（周一）",
         }
@@ -1092,6 +1153,8 @@ class TaskManagement:
             if lead_days < 0:
                 raise ValueError("Maintenance lead days cannot be negative")
             changes = {"title": title, "lead_days": lead_days}
+            if rule.get("frequency") == "weekly":
+                raise ValueError("Use the weekly schedule editor")
             if rule.get("frequency") == "completion_based":
                 parsed_date = date.fromisoformat(first_due_date)
                 if parsed_date.isoformat() != first_due_date:
@@ -1146,7 +1209,7 @@ class TaskManagement:
             return rule
 
     @journal('set_completion_maintenance_next_due_date')
-    def set_completion_maintenance_next_due_date(self, rule_id, next_due_date):
+    def set_completion_maintenance_next_due_date(self, rule_id, next_due_date, now=None):
         parsed_date = date.fromisoformat(next_due_date)
         if parsed_date.isoformat() != next_due_date:
             raise ValueError("Invalid next due date")
@@ -1156,6 +1219,9 @@ class TaskManagement:
                 raise ValueError("Not a completion-based maintenance rule")
             rule["next_due_date"] = next_due_date
             rule["paused"] = False
+            if now is not None:
+                maintenance_schedule.require_future(rule, now)
+                maintenance_schedule.generate(self, (rule,), now)
             self.save()
             return rule
 
@@ -1176,63 +1242,25 @@ class TaskManagement:
             if task.get("maintenance_rule_id") == rule_id
         )
 
+    @journal('save_schedule')
+    def save_schedule(self, now, fields, rule_id=None):
+        rule = maintenance_schedule.candidate(self, fields, rule_id)
+        if not rule_id or (not rule.get('next_due_date') and rule.get('first_due_date') != self.get_maintenance_rule(rule_id).get('first_due_date')):
+            maintenance_schedule.require_future(rule, now)
+        if rule_id:
+            self.get_maintenance_rule(rule_id).update(rule)
+            rule = self.get_maintenance_rule(rule_id)
+        else:
+            rule['id'] = self.data['next_maintenance_rule_id']
+            self.data['next_maintenance_rule_id'] += 1
+            self.data['maintenance_rules'].append(rule)
+        maintenance_schedule.generate(self, (rule,), now)
+        self.save()
+        return rule
+
     @journal('generate_maintenance_tasks', automatic=True)
     def generate_maintenance_tasks(self, now):
-        created_tasks = []
-        with self.lock:
-            for rule in self.data["maintenance_rules"]:
-                if rule.get("paused"):
-                    continue
-                if rule.get("frequency") == "completion_based":
-                    due_dates = [
-                        date.fromisoformat(
-                            rule.get("next_due_date") or rule["first_due_date"]
-                        )
-                    ]
-                else:
-                    due_dates = []
-                    year, month = now.year, now.month
-                    while True:
-                        due_date = date(
-                            year,
-                            month,
-                            min(rule["day_of_month"], monthrange(year, month)[1]),
-                        )
-                        generation_date = due_date - timedelta(days=rule["lead_days"])
-                        if now.date() < generation_date:
-                            break
-                        due_dates.append(due_date)
-                        if month == 12:
-                            year, month = year + 1, 1
-                        else:
-                            month += 1
-                for due_date in due_dates:
-                    generation_date = due_date - timedelta(days=rule["lead_days"])
-                    if now.date() < generation_date:
-                        continue
-                    if any(
-                        task.get("maintenance_rule_id") == rule["id"]
-                        and task.get("maintenance_due_date") == due_date.isoformat()
-                        for task in self.data["tasks"]
-                    ):
-                        continue
-                    task = {
-                        "id": self.data["next_task_id"],
-                        "title": rule["title"],
-                        "status": "todo",
-                        "source_idea_id": None,
-                        "created_at": now.isoformat(),
-                        "maintenance_rule_id": rule["id"],
-                        "maintenance_due_date": due_date.isoformat(),
-                        "planned_date": "",
-                        "due_at": f"{due_date.isoformat()}T18:00",
-                    }
-                    self.data["next_task_id"] += 1
-                    self.data["tasks"].append(task)
-                    created_tasks.append(task)
-            if created_tasks:
-                self.save()
-        return tuple(created_tasks)
+        return maintenance_schedule.generate(self, self.data["maintenance_rules"], now)
 
     @staticmethod
     def is_task_eligible_for_daily_plan(task, plan_date):

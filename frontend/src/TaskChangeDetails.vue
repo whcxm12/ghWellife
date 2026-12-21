@@ -2,10 +2,10 @@
 import {ref} from 'vue'
 import {request,RequestError} from './api'
 import {basePath} from './main'
-import {fieldLabels,type Field} from './task-edit'
+import {fieldText,fieldLabels,type Field} from './task-edit'
 const props=defineProps<{taskId:number;eventId:string}>()
 const emit=defineEmits<{denied:[message:string]}>()
-type Changes=Partial<Record<Field,{before:string|number|null;after:string|number|null}>>
+type Changes=Partial<Record<Field,{before:string|number|boolean|null;after:string|number|boolean|null}>>
 const changes=ref<Changes|null>(null)
 const loading=ref(false),error=ref('')
 async function toggle(){
@@ -29,8 +29,8 @@ async function toggle(){
   <p v-if="!Object.keys(changes).length">历史数据不完整，未记录前后值。</p>
   <section v-for="(change,key) in changes" :key="key">
    <strong>{{fieldLabels[key]}}</strong>
-   <div class="plain-text">修改前 · {{change?.before||'未设置'}}</div>
-   <div class="plain-text">修改后 · {{change?.after||'未设置'}}</div>
+   <div class="plain-text">修改前 · {{fieldText(change?.before)}}</div>
+   <div class="plain-text">修改后 · {{fieldText(change?.after)}}</div>
   </section>
  </div>
 </template>

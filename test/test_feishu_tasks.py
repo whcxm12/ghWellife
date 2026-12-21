@@ -131,7 +131,7 @@ class FeishuTasksTests(unittest.TestCase):
         self.assertNotIn('api_key', public)
 
     def test_maintenance_confirmation_lists_affected_and_rejects_stale_preview(self):
-        now = datetime.now(timezone(timedelta(hours=8)))
+        now = datetime.now(timezone(timedelta(hours=8))).replace(hour=12)
         today = now.date().isoformat()
         monthly = self.saved('monthly-rule', dict(title='虚构月维护', day_of_month=str(now.day), lead_days='1'))['id']
         rule = self.saved('completion-rule', dict(title='虚构维护', first_due_date=today, interval_days='7', lead_days='0'))['id']
@@ -265,4 +265,3 @@ class FeishuTaskHTTPTests(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 thread.join()
-

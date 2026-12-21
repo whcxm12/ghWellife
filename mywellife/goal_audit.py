@@ -5,7 +5,7 @@ import hashlib
 import json
 from .audit import make_event
 
-GOAL_RECOVERY_FIELDS = ('id','period_type','period','title','completion_criterion','kind','target_value','actual_value','achieved','monthly_goal_id','task_ids','progress_updated_at')
+GOAL_RECOVERY_FIELDS = ('id','period_type','period','title','completion_criterion','kind','target_value','actual_value','achieved','monthly_goal_id','parent_goal_id','task_ids','progress_updated_at')
 STATE_RECOVERY_FIELDS = ('status','source','model_name')
 
 def recovery_value(key, value):
@@ -94,4 +94,3 @@ def undo_goal_edit(tm, event_id):
         except BaseException:
             tm.data = before
             raise
-

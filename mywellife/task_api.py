@@ -17,6 +17,7 @@ class TaskAPIHandlerMixin:
             'due_at', 'completed_at', 'value_basis', 'next_action', 'priority_override')}
         result['goal_ids'] = [goal['id'] for goal in tm.list_goals() if task['id'] in goal['task_ids']]
         result.update(description=task.get('description', ''), project_id=task.get('project_id'),
+                      entry=task.get('entry', ''), weight=task.get('weight', 1),
                       maintenance_rule_id=task.get('maintenance_rule_id'),
                       immediate_response=bool(task.get('immediate_response')),
                       version=tm.daily_plan_task_version(task['id']),
@@ -156,6 +157,7 @@ class TaskAPIHandlerMixin:
                     self.task_json({'saved':True})
                     return True
             required = {'id','version','title','description','project_id','planned_date','due_at'}
+            required.update(set(data) & {'weight','immediate_response','value_basis','next_action'})
             if set(data) != required | {'csrf_token'} or type(data['id']) is not int or data['id'] <= 0:
                 raise ValueError('Invalid fields')
             tm = self.task_management
