@@ -32,6 +32,10 @@ test('file and function limits and the exact API transport boundary', async () =
   for (const code of [
     'function other() { fetch(url) }',
     'function other() { fetch!(url) }',
+    'function other() { fetch.call(window, url) }',
+    'function other() { window.fetch.apply(window, [url]) }',
+    'function other() { (0, window.fetch)(url) }',
+    'function other() { console!.log(1) }',
     'function other() { window["fetch" as const](url) }',
     'function other() { window[`fetch`](url) }',
     'function other() { new window["XMLHttpRequest" as const]() }',

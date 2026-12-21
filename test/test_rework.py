@@ -33,14 +33,16 @@ class ReworkChecks(unittest.TestCase):
                 '用户已确认，暂不批准', '用户确认，仍待确认', '用户同意，推迟归档'))
             invalid.extend(['用户已确认，见[主规格](<../spec.md)', r'用户已确认，见[主规格](../spec.md\)',
                             r'用户已确认，见[主规格\](../spec.md)'])
-            open_items = ['-  [ ]', '*\t[ ]', '+ [ ]', '  2. [ ]', '1)\t[ ]', '- [\t]', '- [  ]']
+            invalid.extend('用户已确认，见[证据](' + path + ')' for path in (
+                'https://', 'https:///example', '%GG', '//', 'file:///example', '../%0a'))
+            open_items = ['- - [ ]', '> + [ ]', '-  [ ]', '*\t[ ]', '+ [ ]', '  2. [ ]', '1)\t[ ]', '- [\t]', '- [  ]']
             cases = [(bad, '') for bad in invalid] + [(valid, mark + ' 待验') for mark in open_items]
             dated = '2026-12-21 · 用户已确认，见[本轮范围](../spec.md#范围)'
             versioned = '2026-12-21 · 用户已确认 abcdef0，见[范围](../spec.md#验收)。'
-            accepted = (valid, dated, versioned)
+            accepted = (valid, dated, versioned, '用户已确认，见[范围](https://example.org/spec.md)')
             for confirmation, extra in cases + [(decision, '') for decision in accepted]:
                 with self.subTest(extra=extra, valid=confirmation == valid):
-                    original = (template + extra).encode()
+                    original = ('# Status: ready-for-human 示例\n' + template + extra).encode()
                     issue.write_bytes(original)
                     result = subprocess.run([sys.executable, '-B', script, issue, '--confirmed', confirmation],
                                             cwd=root, capture_output=True, timeout=10)
@@ -49,7 +51,8 @@ class ReworkChecks(unittest.TestCase):
                         self.assertEqual(issue.read_bytes(), original)
                     else:
                         self.assertEqual(result.returncode, 0)
-                        self.assertIn('Status: done', issue.read_text(encoding='utf8'))
+                        changed = issue.read_text(encoding='utf8')
+                        self.assertTrue(changed.startswith('# Status: ready-for-human 示例\nStatus: done\n'))
 
     def test_examples_cannot_replace_acceptance(self):
         from scripts.tickets import complete
@@ -58,6 +61,10 @@ class ReworkChecks(unittest.TestCase):
             ticket = f'Status: ready-for-human\n{opening}\n{checks}\n{closing}\n## Comments'
             with self.subTest(opening=opening), self.assertRaises(ValueError):
                 complete(ticket, '用户已确认，见[记录](../spec.md)')
+
+        with self.assertRaises(ValueError):
+            complete('Status: ready-for-human\n' + checks.replace('- ', '-     ') + '\n## Comments',
+                     '用户已确认，见[记录](../spec.md)')
 
     def test_history_requires_each_completed_action_exactly_once(self):
         base = 'http://127.0.0.1/'

@@ -7,7 +7,9 @@ const transportPath = fileURLToPath(new URL('./src/api.ts', import.meta.url))
 function unwrap(node) {
   const wrappers = ['TSNonNullExpression', 'TSAsExpression', 'TSTypeAssertion', 'TSSatisfiesExpression',
     'TSInstantiationExpression', 'ChainExpression']
-  while (wrappers.includes(node.type)) node = node.expression
+  while (wrappers.includes(node.type) || node.type === 'SequenceExpression') {
+    node = node.type === 'SequenceExpression' ? node.expressions.at(-1) : node.expression
+  }
   return node
 }
 
@@ -36,7 +38,9 @@ function property(node) {
 
 function calledMethod(expression) {
   const callee = unwrap(expression)
-  return callee.type === 'MemberExpression' ? property(callee) : callee.name
+  if (callee.type !== 'MemberExpression') return callee.name
+  const method = property(callee)
+  return ['call', 'apply', 'bind'].includes(method) ? calledMethod(callee.object) : method
 }
 
 function insideTransport(context, node) {
@@ -68,8 +72,9 @@ function boundaries(context) {
       }
     },
     MemberExpression(node) {
-      if (property(node) === 'log' && (node.object.name === 'console' ||
-        (node.object.type === 'MemberExpression' && property(node.object) === 'console'))) {
+      const owner = unwrap(node.object)
+      if (property(node) === 'log' && (owner.name === 'console' ||
+        (owner.type === 'MemberExpression' && property(owner) === 'console'))) {
         report(node, '请移除调试日志')
       }
     },

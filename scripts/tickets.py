@@ -3,9 +3,11 @@ import argparse
 from pathlib import Path
 import re
 import tempfile
+from urllib.parse import unquote, urlsplit
 
 
-TASK = re.compile(r'^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[([xX]|[ \t]+)\]([^\r\n]*)', re.M)
+CHECKED = re.compile(r'^ {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4}\[[xX]\][ \t]+(.+)$', re.M)
+OPEN = re.compile(r'(?:[-*+]|\d+[.)])[ \t]+\[[ \t]+\]')
 CONFIRMATION = re.compile(
     r'(?:\d{4}-\d{2}-\d{2}[ \t]*·[ \t]*)?'
     r'(?:用户已确认|用户确认|用户同意|已批准|验收通过)'
@@ -14,12 +16,28 @@ CONFIRMATION = re.compile(
 )
 
 
+def check_target(target):
+    if re.search(r'%(?![0-9A-Fa-f]{2})', target):
+        raise ValueError('invalid percent encoding')
+    decoded = unquote(target, errors='strict')
+    if not decoded.isprintable() or not any(c.isalnum() for c in decoded) or '\\' in decoded:
+        raise ValueError('invalid link target')
+    url = urlsplit(target)
+    if url.scheme or target.startswith('//'):
+        if (url.scheme not in ('https', 'http') or not url.hostname or url.username is not None
+                or not re.fullmatch(r'[\w-]+(?:\.[\w-]+)*', url.hostname)
+                or url.netloc.endswith(':') or url.port == 0):
+            raise ValueError('invalid web link')
+    elif ':' in url.path or (not url.path and not url.fragment):
+        raise ValueError('invalid relative link')
+
+
 def check_confirmation(confirmation):
     # The linked record holds the reviewed scope. Free-form remarks belong in Comments.
     match = CONFIRMATION.fullmatch(confirmation.strip(' \t'))
-    if (not match or len(confirmation.splitlines()) != 1 or not any(c.isalnum() for c in match['label'])
-            or not any(c.isalnum() for c in match['target'])):
+    if (not match or len(confirmation.splitlines()) != 1 or not any(c.isalnum() for c in match['label'])):
         raise ValueError('expected a positive decision followed by one evidence link')
+    check_target(match['target'])
 
 
 def complete(text, confirmation):
@@ -31,13 +49,12 @@ def complete(text, confirmation):
     if re.search(r'^[ \t]*(?:`{3,}|~{3,}|<)|<!--', body, re.M):
         raise ValueError('keep code and HTML examples in Comments')
     check_confirmation(confirmation)
-    checked = [match[2].strip() for match in TASK.finditer(body)
-               if match[1].lower() == 'x' and not re.match(r'^ {4}|^ *\t', match[0])]
-    if (any(not mark.strip() for mark, _ in TASK.findall(text))
+    checked = [label.strip() for label in CHECKED.findall(body.expandtabs(4))]
+    if (OPEN.search(text)
             or not any(c.startswith('敏感信息脱敏检查') for c in checked)
             or not any(c.strip() and not c.startswith('敏感信息脱敏检查') for c in checked)):
         raise ValueError('incomplete acceptance')
-    return text.replace(statuses[0], 'Status: done', 1) + '\n' + confirmation.strip() + '\n'
+    return re.sub(r'^Status: ready-for-human$', 'Status: done', text, flags=re.M) + '\n' + confirmation.strip() + '\n'
 
 
 if __name__ == '__main__':
