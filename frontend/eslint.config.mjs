@@ -4,14 +4,38 @@ import vue from 'vue-eslint-parser'
 
 const transportPath = fileURLToPath(new URL('./src/api.ts', import.meta.url))
 
-function property(node) {
-  return node.computed ? node.property?.value : node.property?.name
-}
-
-function calledMethod(callee) {
+function unwrap(node) {
   const wrappers = ['TSNonNullExpression', 'TSAsExpression', 'TSTypeAssertion', 'TSSatisfiesExpression',
     'TSInstantiationExpression', 'ChainExpression']
-  while (wrappers.includes(callee.type)) callee = callee.expression
+  while (wrappers.includes(node.type)) node = node.expression
+  return node
+}
+
+function staticString(expression) {
+  const node = unwrap(expression)
+  if (node.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (node.type === 'BinaryExpression' && node.operator === '+') {
+    const left = staticString(node.left)
+    const right = staticString(node.right)
+    if (left !== undefined && right !== undefined) return left + right
+  }
+  if (node.type === 'TemplateLiteral') {
+    let name = node.quasis[0].value.cooked
+    for (const [index, value] of node.expressions.entries()) {
+      const part = staticString(value)
+      if (part === undefined) return undefined
+      name += part + node.quasis[index + 1].value.cooked
+    }
+    return name
+  }
+}
+
+function property(node) {
+  return node.computed ? staticString(node.property) : node.property.name
+}
+
+function calledMethod(expression) {
+  const callee = unwrap(expression)
   return callee.type === 'MemberExpression' ? property(callee) : callee.name
 }
 

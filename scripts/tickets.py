@@ -10,25 +10,29 @@ CONFIRMATION = re.compile(
     r'(?:\d{4}-\d{2}-\d{2}[ \t]*·[ \t]*)?'
     r'(?:用户已确认|用户确认|用户同意|已批准|验收通过)'
     r'(?:[ \t]+[0-9a-f]{7,40})?[，,。]?[ \t]*(?:参见|见)?[ \t]*'
-    r'\[(?P<label>[^\[\]\r\n]+)\]\((?P<target>[^\s()]+)\)[。.]?'
+    r'\[(?P<label>[\w .·/#-]+)\]\((?P<target>[\w./~:%+@#?=&-]+)\)[。.]?'
 )
 
 
 def check_confirmation(confirmation):
     # The linked record holds the reviewed scope. Free-form remarks belong in Comments.
     match = CONFIRMATION.fullmatch(confirmation.strip(' \t'))
-    if (not match or len(confirmation.splitlines()) != 1 or not match['label'].strip()
-            or match['target'] in ('.', '..', '#', '<>')):
+    if (not match or len(confirmation.splitlines()) != 1 or not any(c.isalnum() for c in match['label'])
+            or not any(c.isalnum() for c in match['target'])):
         raise ValueError('expected a positive decision followed by one evidence link')
 
 
 def complete(text, confirmation):
     statuses = re.findall(r'^Status:.*$', text, re.M)
-    if statuses != ['Status: ready-for-human'] or '## Comments' not in text:
+    sections = re.split(r'^## Comments[ \t]*$', text, flags=re.M)
+    if statuses != ['Status: ready-for-human'] or len(sections) != 2:
         raise ValueError('expected a single human review state and discussion')
-    body = text.split('## Comments', 1)[0]
+    body = sections[0]
+    if re.search(r'^[ \t]*(?:`{3,}|~{3,}|<)|<!--', body, re.M):
+        raise ValueError('keep code and HTML examples in Comments')
     check_confirmation(confirmation)
-    checked = [label.strip() for mark, label in TASK.findall(body) if mark.lower() == 'x']
+    checked = [match[2].strip() for match in TASK.finditer(body)
+               if match[1].lower() == 'x' and not re.match(r'^ {4}|^ *\t', match[0])]
     if (any(not mark.strip() for mark, _ in TASK.findall(text))
             or not any(c.startswith('敏感信息脱敏检查') for c in checked)
             or not any(c.strip() and not c.startswith('敏感信息脱敏检查') for c in checked)):

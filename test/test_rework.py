@@ -31,6 +31,8 @@ class ReworkChecks(unittest.TestCase):
                 '等待用户确认', '请用户确认', '尚未验收通过', 'not approved', '用户确认未通过',
                 '用户确认 未通过', '用户已确认？', '用户确认不批准', '用户确认，验收未通过',
                 '用户已确认，暂不批准', '用户确认，仍待确认', '用户同意，推迟归档'))
+            invalid.extend(['用户已确认，见[主规格](<../spec.md)', r'用户已确认，见[主规格](../spec.md\)',
+                            r'用户已确认，见[主规格\](../spec.md)'])
             open_items = ['-  [ ]', '*\t[ ]', '+ [ ]', '  2. [ ]', '1)\t[ ]', '- [\t]', '- [  ]']
             cases = [(bad, '') for bad in invalid] + [(valid, mark + ' 待验') for mark in open_items]
             dated = '2026-12-21 · 用户已确认，见[本轮范围](../spec.md#范围)'
@@ -48,6 +50,14 @@ class ReworkChecks(unittest.TestCase):
                     else:
                         self.assertEqual(result.returncode, 0)
                         self.assertIn('Status: done', issue.read_text(encoding='utf8'))
+
+    def test_examples_cannot_replace_acceptance(self):
+        from scripts.tickets import complete
+        checks = '- [x] 业务验收\n- [x] 敏感信息脱敏检查'
+        for opening, closing in [('~~~md', '~~~'), ('```', '```'), ('<!--', '-->'), ('<pre>', '</pre>')]:
+            ticket = f'Status: ready-for-human\n{opening}\n{checks}\n{closing}\n## Comments'
+            with self.subTest(opening=opening), self.assertRaises(ValueError):
+                complete(ticket, '用户已确认，见[记录](../spec.md)')
 
     def test_history_requires_each_completed_action_exactly_once(self):
         base = 'http://127.0.0.1/'
