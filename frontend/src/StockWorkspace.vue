@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import {label as auditLabel,time as auditTime,stockReference} from './audit-display'
 import {computed,nextTick,onBeforeUnmount,ref,watch} from 'vue'
 import {useRoute,useRouter,type RouteLocationNormalized} from 'vue-router'
-import {request,downloadWorkbook} from './api'
+import {request,RequestError,downloadWorkbook} from './api'
 import {basePath} from './main'
 import {createQuoteDraft,type QuoteSession,type WorkbookDraft} from './stock-workbook-draft'
 import StockDiscardDialog from './StockDiscardDialog.vue'
@@ -75,17 +76,42 @@ const selected=computed(()=>{
 const records=computed(()=>[...(filtered.value||[])].reverse())
 const scope=computed(()=>[route.path,tab.value,symbolKey.value,cycleId.value,cutoff.value,route.query.start,route.query.end,route.query.kind].join('|'))
 const displayedCutoff=ref('')
+const receiptId=stockQuery('receipt')
+const failedReceipts=ref(new Set<string>())
+const receiptError=computed(()=>failedReceipts.value.has(receiptId.value))
 let generation=0
-async function refresh(){
+function refresh(){return readLedger(page.value==='data'?receiptId.value:'')}
+async function readLedger(receipt:string){
  const current=++generation, requestedCutoff=cutoff.value
  readError.value='';loading.value=true
  try{
    const result=await request<State>(basePath,'stock'+(cutoff.value?'?cutoff='+encodeURIComponent(cutoff.value):''))
-   if(current===generation){state.value=result;displayedCutoff.value=requestedCutoff}
- }catch(e){if(current===generation){readError.value=(e as Error).message}}
+   if(current===generation){state.value=result;displayedCutoff.value=requestedCutoff
+     failedReceipts.value.delete(receipt)}
+ }catch(e){if(current===generation){
+   if(e instanceof RequestError && e.accessDenied){
+     state.value=undefined
+     filtered.value=null
+     editing.value=false
+     correction.value=undefined
+     message.value=''
+     exportError.value=''
+     readError.value=e.status===403?'无权访问股票账本，请刷新重试。':'登录已失效，请重新登录。'
+     return
+   }
+   readError.value=(e as Error).message
+   if(receipt)failedReceipts.value.add(receipt)
+ }}
  finally{if(current===generation)loading.value=false}
 }
-watch([cutoff,()=>props.workbookDraft.lastReceipt,()=>props.quoteSession.revision],refresh,{immediate:true})
+watch([cutoff,()=>props.quoteSession.revision],refresh,{immediate:true})
+// Confirmation updates the shared draft before the router opens its receipt.
+watch(()=>props.workbookDraft.lastReceipt,receipt=>{
+ if(page.value==='data' && !receiptId.value && !quoteSource.value)void readLedger(receipt)
+ else void refresh()
+})
+// A failed receipt must not leave the next workspace displaying a stale ledger.
+watch(()=>route.path,()=>{if(readError.value&&!receiptError.value)void refresh()})
 watch(scope,()=>{filtered.value=null})
 async function changeCutoff(event:Event){
  const input=event.currentTarget as HTMLInputElement
@@ -95,7 +121,7 @@ async function changeCutoff(event:Event){
 }
 watch([()=>route.path,tab,selectedId,()=>dashboardCutoff(route)],()=>{editing.value=false;correction.value=undefined;message.value='';exportError.value=''})
 function applyRecords(rows:unknown[]|null){filtered.value=rows as RecordItem[]|null}
-function positionPath(key:string){return {path:'/stock/positions/'+key+'/',query:{cutoff:cutoff.value||undefined}}}
+function positionPath(key:string){return {path:'/stock/positions/'+key+'/',query:{tab:'watch',cutoff:cutoff.value||undefined}}}
 function changeTab(value:string){void router.push({path:route.path,query:{tab:value,cutoff:cutoff.value||undefined}})}
 function changeStock(event:Event){
  const key=(event.target as HTMLSelectElement).value
@@ -121,17 +147,16 @@ async function selectRecord(id:number){
 async function saved(id:number|undefined,day:string){
  const origin=page.value
  editing.value=false
- const latest=state.value?.valuation_date||''
- const targetCutoff=day>latest?day:undefined
+ const previous=cutoff.value||state.value?.valuation_date
+ const later=previous&&day>previous
+ const targetCutoff=later?day:cutoff.value||undefined
  if(id && (origin==='overview'||origin==='trades')){
    await router.push({path:'/stock/trades/',query:{record:id,cutoff:targetCutoff}})
+ }else if(origin==='detail' && later){
+   await router.replace({query:{...route.query,cutoff:day}})
  }
  message.value=id?'成交 #'+id+' 已保存。':'流水已保存。'
- if(origin==='detail' && cutoff.value && day>cutoff.value){
-   const previous=cutoff.value
-   await router.replace({query:{...route.query,cutoff:day}})
-   message.value+='估值日已从 '+previous+' 切换至成交日 '+day+'。'
- }
+ if(later&&cutoff.value===day)message.value+='估值日已从 '+previous+' 切换至成交日 '+day+'。'
  await refresh()
  if(origin!=='detail')await focusTrade()
 }
@@ -162,7 +187,19 @@ function quoteDraft(){
 const pendingQuotes=computed(()=>Object.entries(props.quoteSession.drafts)
  .filter(([path,draft])=>path!=='data' && (draft.token || draft.busy))
  .map(([path,draft])=>({path,filename:draft.filename,symbol:router.resolve(path).query.symbol,day:router.resolve(path).query.day})))
-const receiptId=stockQuery('receipt')
+const dataView=stockQuery('view')
+const dataSections=[
+ ['import','批量导入'],['quotes','日 K 行情'],['export','指定导出'],['history','历史更正'],['audit','操作追溯']
+]
+const defaultData=ref('import')
+watch(()=>route.path,()=>{
+ if(page.value==='data')defaultData.value=props.quoteSession.drafts.data?.token&&!props.workbookDraft.token?'quotes':'import'
+},{immediate:true})
+const activeData=computed(()=>{
+ if(dataSections.some(([k])=>k===dataView.value))return dataView.value
+ if(['start','end','kind'].some(key=>route.query[key]))return 'export'
+ return defaultData.value
+})
 const lastReceipt=computed(()=>props.workbookDraft.lastReceipt || state.value?.audit.slice().reverse().find(a=>a.operation==='import' && a.after?.import_source?.receipt_id)?.after?.import_source?.receipt_id)
 async function workbookSaved(receipt:string){
  await router.push({path:'/stock/data/',query:{receipt}})
@@ -176,7 +213,7 @@ async function quotesSaved(){
 }
 const exporting=ref(false)
 async function exportList(view:'watch'|'held'|'cash'){
- if(exporting.value)return
+ if(exporting.value||loading.value||readError.value||displayedCutoff.value!==cutoff.value)return
  exporting.value=true;exportError.value=''
  try{
    await downloadWorkbook(basePath,'stock/export',{csrf_token:props.csrf,filters:{view,cutoff:cutoff.value}})
@@ -189,16 +226,16 @@ function begin(){editing.value=true;message.value='';nextTick(()=>document.query
 <section class="stock-workspace">
   <StockDiscardDialog ref="dialog"/>
   <div class="page-heading">
-    <div><h1>{{page==='detail'?(symbol?.name||symbolKey)+' · 个股详情':titles[page]}}</h1><p v-if="page==='detail'" class="muted">{{symbolKey}}</p></div>
+    <div><h1>{{state&&page==='detail'?(symbol?.name||symbolKey)+' · 个股详情':titles[page]}}</h1><p v-if="state&&page==='detail'" class="muted">{{symbolKey}}</p></div>
     <div class="actions">
-      <a-button v-if="page==='detail'||selectedId" :disabled="!state||loading" @click="goBack">返回</a-button>
-      <a-button v-if="['overview','detail','trades'].includes(page)" type="primary" :disabled="!state||editing||(page==='detail'&&!symbol)" @click="begin">记一笔成交</a-button>
+      <a-button v-if="state&&(page==='detail'||selectedId)" :disabled="loading" @click="goBack">返回</a-button>
+      <a-button v-if="state&&['overview','detail','trades'].includes(page)" type="primary" :disabled="editing||(page==='detail'&&!symbol)" @click="begin">记一笔成交</a-button>
       <a-button @click="refresh" :loading="loading">刷新</a-button>
     </div>
   </div>
   <a-alert v-if="readError" type="error" role="alert">{{readError}}</a-alert>
-  <a-alert v-if="exportError" type="error" role="alert">{{exportError}}</a-alert>
-  <p v-if="message" role="status">{{message}}</p>
+  <a-alert v-if="state&&exportError" type="error" role="alert">{{exportError}}</a-alert>
+  <p v-if="state&&message" role="status">{{message}}</p>
   <p v-if="!state && loading" role="status">正在读取股票账本…</p>
   <a-button v-if="readError && state && displayedCutoff!==cutoff" @click="cutoff=displayedCutoff">返回上次估值日</a-button>
   <div v-if="state" v-show="displayedCutoff===cutoff" class="stock-content">
@@ -216,10 +253,10 @@ function begin(){editing.value=true;message.value='';nextTick(()=>document.query
       </div>
       <a-alert v-if="!state.valuation_complete" type="warning">估值不完整，以下持有股缺少收盘价：{{state.unvalued_holdings.map(h=>h.exchange+h.code).join('、')}}</a-alert>
       <div class="actions"><router-link :to="{path:'/stock/positions/',query:{cutoff:cutoff||undefined}}">持有股（{{state.holdings.length}}）</router-link><router-link :to="{path:'/stock/positions/',query:{tab:'watch',cutoff:cutoff||undefined}}">自选股（{{state.watchlist.length}}）</router-link><router-link :to="{path:'/stock/trades/',query:{cutoff:cutoff||undefined}}">查看成交记录</router-link></div>
-      <StockProfit summary :cutoff="cutoff" :revision="state"/>
+      <StockProfit :stale="loading||!!readError" summary :cutoff="cutoff" :revision="state"/>
     </template>
     <template v-if="page==='positions'">
-      <div class="actions" aria-label="股票范围"><a-button :type="positionTab==='held'?'primary':'secondary'" @click="changeTab('held')">持有股</a-button><a-button :type="positionTab==='watch'?'primary':'secondary'" @click="changeTab('watch')">自选股</a-button><a-button :loading="exporting" @click="exportList(positionTab)">导出当前股票列表</a-button></div>
+      <div class="actions category-switch" role="group" aria-label="股票范围"><a-button :type="positionTab==='held'?'primary':'secondary'" @click="changeTab('held')">持有股</a-button><a-button :type="positionTab==='watch'?'primary':'secondary'" @click="changeTab('watch')">自选股</a-button><a-button :loading="exporting" :disabled="loading||!!readError" @click="exportList(positionTab)">导出当前股票列表</a-button></div>
       <StockHoldings v-if="positionTab==='held'" :holdings="state.holdings" :known-value="state.known_market_value" :complete="state.valuation_complete" :cutoff="cutoff" :day="state.valuation_date"/>
       <a-card v-else title="自选股">
         <p v-if="!state.watchlist.length">暂无自选股。</p>
@@ -232,24 +269,25 @@ function begin(){editing.value=true;message.value='';nextTick(()=>document.query
       <StockMarket mode="chart" :csrf="csrf" :bars="state.daily_bars" :stock-key="symbolKey" @correct="correct($event,'daily_bar')"/>
     </template>
     <template v-if="page==='funds'">
-      <div class="actions"><a-button v-for="[key,label] in [['cash','现金收支明细'],['funding','转入转出'],['equity','股息与红股'],['repo','逆回购']]" :key="key" :type="fundsTab===key?'primary':'secondary'" @click="changeTab(key)">{{label}}</a-button></div>
+      <div class="actions category-switch" role="group" aria-label="资金分类"><a-button v-for="[key,label] in [['cash','现金收支明细'],['funding','转入转出'],['equity','股息与红股'],['repo','逆回购']]" :key="key" :aria-pressed="fundsTab===key" :type="fundsTab===key?'primary':'text'" @click="changeTab(key)">{{label}}</a-button></div>
       <p>账面可用资金 <strong>¥{{state.cash}}</strong></p>
       <a-button v-if="['funding','equity'].includes(fundsTab) && !editing" @click="begin">新增流水</a-button>
-      <StockCash v-if="fundsTab==='cash'" :records="state.records" :cutoff="cutoff" :day="state.valuation_date" :exporting="exporting" @download="exportList('cash')"/>
+      <StockCash v-if="fundsTab==='cash'" :records="state.records" :cutoff="cutoff" :day="state.valuation_date" :exporting="exporting" :stale="loading||!!readError" @download="exportList('cash')"/>
       <StockRepo ref="repoEditor" v-if="fundsTab==='repo'" :csrf="csrf" :repos="state.repos" :occupied="state.repo_occupied" :net-income="state.repo_net_income" @saved="refresh"/>
     </template>
-    <template v-if="page==='trades'||(page==='funds'&&fundsTab==='equity')">
-      <div class="actions"><label>筛选股票 <select :value="symbolKey" @change="changeStock"><option value="">全部股票</option><option v-for="s in state.stocks" :key="s.exchange+s.code" :value="s.exchange+s.code">{{s.name||s.code}} · {{s.exchange}}{{s.code}}</option></select></label>
-      <label v-if="stock">交易周期 <select v-model="cycle"><option value="">全部周期</option><option v-for="c in stock.cycles" :value="String(c.id)" :key="c.id">第 {{c.ordinal}} 周期</option></select></label></div>
-    </template>
     <template v-if="page==='trades'||page==='detail'||(page==='funds'&&fundsTab!=='cash')">
-      <StockExport :key="page+tab" :csrf="csrf" :stocks="state.stocks" :stock-key="symbolKey" :cycle-id="cycleId" :cutoff="cutoff" :group="group" :revision="state" @filtered="applyRecords"/>
+      <StockExport :stale="loading||!!readError" :key="page+tab" :csrf="csrf" :stocks="state.stocks" :stock-key="symbolKey" :cycle-id="cycleId" :cutoff="cutoff" :group="group" :revision="state" @filtered="applyRecords">
+    <template v-if="page==='trades'||(page==='funds'&&fundsTab==='equity')">
+      <label>筛选股票 <select :value="symbolKey" @change="changeStock"><option value="">全部股票</option><option v-for="s in state.stocks" :key="s.exchange+s.code" :value="s.exchange+s.code">{{s.name||s.code}} · {{s.exchange}}{{s.code}}</option></select></label>
+      <label>交易周期 <select v-model="cycle" :disabled="!stock"><option value="">全部周期</option><option v-for="c in stock?.cycles||[]" :value="String(c.id)" :key="c.id">第 {{c.ordinal}} 周期</option></select></label>
+    </template>
+      </StockExport>
       <StockRecords :title="page==='funds'?'资金与权益记录':page==='detail'?'个股记录':'成交列表'" :records="records" :selected="selected" :selected-id="selectedId" @select="selectRecord" @correct="correct"/>
     </template>
-    <StockProfit :csrf="csrf" v-if="page==='profit'" :revision="state"/>
+    <StockProfit :stale="loading||!!readError" :csrf="csrf" v-if="page==='profit'" :revision="state"/>
     <template v-if="page==='data'">
       <p v-if="receiptId && loading" role="status">正在读取本批入账明细…</p>
-      <p v-else-if="receiptId && readError" role="status">{{receiptId===workbookDraft.lastReceipt?'本批已入账，明细读取失败。':'本批明细读取失败。'}}请点击刷新重试。</p>
+      <p v-else-if="receiptId && receiptError" role="status">{{receiptId===workbookDraft.lastReceipt?'本批已入账，明细读取失败。':'本批明细读取失败。'}}请点击刷新重试。</p>
       <StockImportReceipt v-else-if="receiptId" :receipt-id="receiptId" :audit="state.audit" :today="state.valuation_date"/>
       <template v-else-if="quoteSource">
         <p>补行情 · {{route.query.symbol}} · 估值日 {{route.query.day}}</p>
@@ -257,13 +295,25 @@ function begin(){editing.value=true;message.value='';nextTick(()=>document.query
         <router-link :to="quoteSource">返回原页面</router-link>
       </template>
       <template v-else>
+      <a-button v-if="quoteSession.drafts.data?.token&&activeData!=='quotes'" @click="dataView='quotes'">继续日 K 预览</a-button>
+      <a-button v-if="workbookDraft.token&&activeData!=='import'" @click="dataView='import'">继续工作簿预览</a-button>
       <router-link v-for="preview in pendingQuotes" :key="preview.path" :to="preview.path">继续补行情 · {{preview.symbol}} · {{preview.day}} {{preview.filename}}</router-link>
       <router-link v-if="lastReceipt" :to="{path:'/stock/data/',query:{receipt:lastReceipt}}">查看最近一次入账明细</router-link>
-      <StockImport :draft="workbookDraft" :confirm-discard="confirmDiscard" :csrf="csrf" @saved="workbookSaved"/>
-      <StockQuoteImport :session="quoteSession" :key="quoteKey" :csrf="csrf" :draft="quoteDraft()" :confirm-discard="confirmDiscard"/>
-      <StockExport management :csrf="csrf" :stocks="state.stocks" stock-key="" cutoff="" :revision="state"/>
-      <StockHistory ref="historyEditor" :confirm-discard="confirmDiscard" :csrf="csrf" @saved="refresh"/>
-      <a-card title="操作追溯"><p v-if="!state.audit.length">暂无操作。</p><p v-for="(a,i) in [...state.audit].reverse()" :key="i">{{a.recorded_at}} · {{a.actor}} · {{a.platform}} · {{a.operation}} #{{a.object_id}}</p></a-card>
+      <div class="actions category-switch" role="group" aria-label="数据操作">
+        <a-button v-for="[key,label] in dataSections" :key="key" :type="activeData===key?'primary':'text'"
+          :aria-pressed="activeData===key" @click="dataView=key">{{label}}</a-button>
+      </div>
+      <StockImport v-show="activeData==='import'" :draft="workbookDraft" :confirm-discard="confirmDiscard" :csrf="csrf" @saved="workbookSaved"/>
+      <StockQuoteImport v-if="activeData==='quotes'" :session="quoteSession" :key="quoteKey" :csrf="csrf" :draft="quoteDraft()" :confirm-discard="confirmDiscard"/>
+      <StockExport :stale="loading||!!readError" v-if="activeData==='export'" management :csrf="csrf" :stocks="state.stocks" stock-key="" cutoff="" :revision="state"/>
+      <StockHistory v-if="activeData==='history'" ref="historyEditor" :confirm-discard="confirmDiscard" :csrf="csrf" @saved="refresh"/>
+      <a-card v-if="activeData==='audit'" title="操作追溯">
+        <p v-if="!state.audit.length">暂无操作。</p>
+        <p v-for="(a,i) in [...state.audit].reverse()" :key="i">
+          {{auditTime(a.recorded_at)}} · {{a.actor==='owner'?'本人':a.actor}} · {{auditLabel(a.platform)}} ·
+          {{auditLabel(a.operation,'变更')}} · {{auditLabel(a.object_type,'记录')}}{{stockReference(a)}}
+        </p>
+      </a-card>
       </template>
     </template>
     <a-modal :visible="!!correction" title="更正记录" :footer="false" :width="'min(620px, 94vw)'" @cancel="closeCorrection">
@@ -278,4 +328,11 @@ function begin(){editing.value=true;message.value='';nextTick(()=>document.query
 .metrics>*{background:var(--color-bg-2);border:1px solid var(--color-border-2);border-radius:8px;padding:18px}
 .asset-detail summary{cursor:pointer}.metrics strong,.metrics span{display:block}.metrics strong{font-size:23px;overflow-wrap:anywhere}.actions a,.position-row strong{color:rgb(var(--primary-6))}
 .position-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--color-border-2)}select,input{max-width:100%;border:1px solid var(--color-border-2);background:var(--color-bg-2);padding:6px;border-radius:4px}.stock-workspace>*{min-width:0}
+.category-switch{gap:6px;background:var(--paper);border:var(--line);padding:6px;border-radius:var(--radius);width:fit-content;max-width:100%}
+.category-switch .arco-btn{padding-inline:12px}.stock-content{grid-template-columns:minmax(0,1fr);gap:var(--panel-gap)}
+.cutoff{font-size:13px;color:var(--quiet)}.metrics>*{border:var(--line);border-radius:var(--radius);padding:var(--panel-pad)}
+.metrics strong{color:var(--ink);letter-spacing:-.4px;margin-top:6px}.metrics span{color:var(--quiet);font-size:14px}
+.metrics a:hover{border-color:var(--accent)}.metrics a:hover strong{color:var(--accent)}
+select{width:100%;min-width:0;height:34px;background:var(--color-fill-2);color:var(--ink)}
+@media(max-width:768px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metrics strong{font-size:17px}.metrics>*{padding:12px}.category-switch .arco-btn{font-size:13px;padding-inline:8px}.category-switch{gap:4px}}
 </style>

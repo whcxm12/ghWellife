@@ -1,0 +1,134 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="draw.io">
+  <diagram name="MyWellife · 从总驾驶舱到业务操作" id="flow">
+    <mxGraphModel dx="840" dy="686" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="840" pageHeight="686" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="spacer" value="" vertex="1" style="opacity=0;html=1;whiteSpace=wrap;fontSize=12;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="0" y="0" width="840" height="686" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="MyWellife · 从总驾驶舱到业务操作" vertex="1" style="text;fontStyle=1;fontColor=#242446;html=1;whiteSpace=wrap;fontSize=17;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="30" y="30" width="780" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pool" value="" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;fontSize=12;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="30" y="82" width="780" height="574" as="geometry" />
+        </mxCell>
+        <mxCell id="lane0" value="本人" vertex="1" style="swimlane;startSize=38;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#e5efff;strokeColor=#b0b8c0;" parent="pool">
+          <mxGeometry x="0" y="0" width="260" height="574" as="geometry" />
+        </mxCell>
+        <mxCell id="lane1" value="网页" vertex="1" style="swimlane;startSize=38;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#e5efff;strokeColor=#b0b8c0;" parent="pool">
+          <mxGeometry x="260" y="0" width="260" height="574" as="geometry" />
+        </mxCell>
+        <mxCell id="lane2" value="业务模块" vertex="1" style="swimlane;startSize=38;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#e5efff;strokeColor=#b0b8c0;" parent="pool">
+          <mxGeometry x="520" y="0" width="260" height="574" as="geometry" />
+        </mxCell>
+        <mxCell id="step0" value="登录后打开总驾驶舱" vertex="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" parent="pool">
+          <mxGeometry x="34" y="64" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step1" value="请求汇总信息" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="294" y="64" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step2" value="读取各模块进展" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="554" y="64" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step3" value="返回统计与入口" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="554" y="152" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step4" value="展示当前进度和待办" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="294" y="152" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step5" value="查看进度与待办" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="34" y="152" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step6" value="选择任务、目标或股票" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="34" y="240" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step7" value="打开对应业务页面" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="294" y="240" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step8" value="按当前条件查找数据" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="554" y="240" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step9" value="返回匹配的数据" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="554" y="328" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step10" value="展示明细与可用操作" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="294" y="328" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step11" value="核对业务内容" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="34" y="328" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step12" value="提交或确认本次操作" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="34" y="416" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step13" value="等待处理结果" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="294" y="416" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step14" value="核验权限与业务条件" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="554" y="416" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step15" value="返回成功或失败结果" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="554" y="504" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step16" value="成功刷新，失败保留输入" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="pool">
+          <mxGeometry x="294" y="504" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="step17" value="核对结果或重新操作" vertex="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;" parent="pool">
+          <mxGeometry x="34" y="504" width="192" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="link_26" edge="1" value="" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step0" target="step1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_27" edge="1" value="" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step1" target="step2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_28" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step2" target="step3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_29" edge="1" value="" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step3" target="step4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_30" edge="1" value="" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step4" target="step5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_31" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step5" target="step6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_32" edge="1" value="" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step6" target="step7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_33" edge="1" value="" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step7" target="step8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_34" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step8" target="step9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_35" edge="1" value="" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step9" target="step10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_36" edge="1" value="" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step10" target="step11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_37" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step11" target="step12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_38" edge="1" value="" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step12" target="step13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_39" edge="1" value="" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step13" target="step14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_40" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step14" target="step15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_41" edge="1" value="" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step15" target="step16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_42" edge="1" value="" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="pool" source="step16" target="step17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

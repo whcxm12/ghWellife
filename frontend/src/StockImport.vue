@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed,toRefs} from 'vue'
+import StockImportSteps from './StockImportSteps.vue'
 import {request,uploadWorkbook,downloadWorkbook} from './api'
 import {basePath} from './main'
 import {createWorkbookDraft,type WorkbookDraft,type PreviewRow} from './stock-workbook-draft'
@@ -33,7 +34,10 @@ async function confirm(){busy.value=true;error.value='';try{
  Object.assign(props.draft,createWorkbookDraft(),{lastReceipt:result.receipt_id});emit('saved',result.receipt_id)
  }catch(e){error.value=(e as Error).message}finally{busy.value=false}}
 </script>
-<template><a-card title="六类工作簿导入" class="stock-import"><details :open="!!token"><summary>上传、逐表预览与补齐</summary>
+<template><a-card title="六类工作簿导入" class="stock-import">
+<StockImportSteps :current="!token?1:selected.length?3:2" class="import-progress"/>
+<p role="status" class="muted">{{token?'已选择 '+selected.length+' 条，确认后入账':'先下载模板或上传工作簿'}}</p>
+<details :open="!!token"><summary>上传、逐表预览与补齐</summary>
 <p>统一文本模板：方向填写「买入／卖出」「转入／转出」「股息入账／实际后扣税」「逆回购成交／逆回购回款」。股票代码保留六位；普通股票成交必须填写实际时分秒。非成交流水可仅填日期，同日业务次序需本人逐条确认，同日相关成交也须填写次序。</p>
 <p>券商流水标识仅填写可确定唯一的一条流水。逆回购回款可填写已有原成交记录ID，或在「原成交关联」填写「本表行:2」关联本表第2行已选成交、「券商流水:唯一流水标识」关联确定的原成交。券商分批填写「来源买入编号:到账股数」，例如 2:3,3:7。</p>
 <a href="#" @click.prevent="downloadTemplate">下载统一六表模板</a><label for="stock-workbook-file">上传六类工作簿<input id="stock-workbook-file" type="file" accept=".xlsx" :disabled="busy" @change="upload"/></label>
@@ -47,4 +51,5 @@ async function confirm(){busy.value=true;error.value='';try{
 <label v-if="r.sheet!=='日K'"><input type="checkbox" v-model="r.order_confirmed" :disabled="busy"/>本人已核对本行的同日业务次序／同秒顺序</label></article></div>
 <a-button type="primary" :disabled="!selected.length" :loading="busy" @click="confirm">确认导入所选 {{selected.length}} 行</a-button></template>
 </details></a-card></template>
-<style scoped>.stock-import{margin-top:16px;min-width:0}.stock-import p,.stock-import label{overflow-wrap:anywhere}.stock-import label{display:grid;gap:6px;margin:10px 0;min-width:0}.stock-import input[type=file]{max-width:100%;width:100%}.stock-import details{margin:10px 0}.stock-import summary{cursor:pointer;padding:8px 0}.sheet-tabs{display:flex;flex-wrap:wrap;gap:6px}.sheet-tabs button{padding:8px;background:var(--color-fill-2);border:1px solid var(--color-border-2);color:var(--color-text-1);border-radius:4px;cursor:pointer}.sheet-tabs button[aria-selected=true]{border-color:rgb(var(--primary-6));color:rgb(var(--primary-6))}.import-row{border:1px solid var(--color-border-2);border-radius:4px;padding:10px;margin:12px 0;min-width:0}.repair-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}.row-select{font-weight:600}</style>
+<style scoped>.stock-import{margin-top:16px;min-width:0}.stock-import p,.stock-import label{overflow-wrap:anywhere}.stock-import label{display:grid;gap:6px;margin:10px 0;min-width:0}.stock-import input[type=file]{max-width:100%;width:100%}.stock-import details{margin:10px 0}.stock-import summary{cursor:pointer;padding:8px 0}.sheet-tabs{display:flex;flex-wrap:wrap;gap:6px}.sheet-tabs button{padding:8px;background:var(--color-fill-2);border:1px solid var(--color-border-2);color:var(--color-text-1);border-radius:4px;cursor:pointer}.sheet-tabs button[aria-selected=true]{border-color:rgb(var(--primary-6));color:rgb(var(--primary-6))}.import-row{border:1px solid var(--color-border-2);border-radius:4px;padding:10px;margin:12px 0;min-width:0}.repair-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}.row-select{font-weight:600}.import-progress{margin-block:10px 16px}
+</style>

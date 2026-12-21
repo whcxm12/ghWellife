@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import sqlite3
 from .stock_market import StockMarketMixin
-from .stock_history import StockHistoryMixin
+from .stock_history import StockHistoryMixin, read_ledger_entry
 from .stock_transactions import StockTransactionMixin, _connection
 from .stock_import import StockImportMixin
 from .stock_reporting import StockReportingMixin
@@ -154,7 +154,7 @@ class StockLedger(StockTransactionMixin, StockImportMixin, StockHistoryMixin, St
 
     @staticmethod
     def _all_records(connection):
-        return [json.loads(row[0]) for row in connection.execute('SELECT payload FROM stock_records ORDER BY id')]
+        return [read_ledger_entry(row[0]) for row in connection.execute('SELECT payload FROM stock_records ORDER BY id')]
 
     def add_funding(self, kind, amount, occurred_at, *, actor, platform='web', note='', same_time_order_confirmed=False):
         return self._append(dict(kind=kind, amount=amount, occurred_at=occurred_at, note=note,
@@ -421,7 +421,7 @@ class StockLedger(StockTransactionMixin, StockImportMixin, StockHistoryMixin, St
         with self.connect() as connection:
             state = self._state([r for r in self._records(connection) if r['occurred_at'][:10] <= cutoff])
             self._value_market(connection, state, cutoff)
-            state['audit'] = [json.loads(row[0]) for row in connection.execute('SELECT payload FROM stock_audit ORDER BY id')]
+            state['audit'] = list(self._audit_events(connection))
             return state
 
 
@@ -453,7 +453,10 @@ class StockModule:
         return None
 
     def get_dashboard_sections(self, now):
-        state = self.ledger.snapshot()
+        return self.dashboard_from_snapshot(self.ledger.snapshot())
+
+    @staticmethod
+    def dashboard_from_snapshot(state):
         items = (
             ('持有股票', f"{len(state['holdings'])} 只", 'stock/positions/', '查看持有股'),
             ('持股价值', f"¥{state['market_value']}" if state['valuation_complete'] else '估值不完整',

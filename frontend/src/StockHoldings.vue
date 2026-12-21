@@ -18,7 +18,18 @@ const groups=computed(()=>[
     <template v-for="group in groups" :key="group.title">
       <section v-if="group.rows.length" :aria-label="group.title">
         <h2 v-if="group.title==='未估值'">未估值（{{group.rows.length}}）</h2>
-        <div v-for="s in group.rows" :key="s.exchange+s.code">
+        <table class="holdings-table">
+          <thead><tr><th>股票</th><th>持股数量</th><th>收盘价</th><th>价格日期</th><th>持股市值</th></tr></thead>
+          <tbody><tr v-for="s in group.rows" :key="s.exchange+s.code">
+            <td><router-link :to="{path:'/stock/positions/'+s.exchange+s.code+'/',query:{cutoff:cutoff||undefined}}">
+              <b>{{s.name||s.code}}</b><small>{{s.exchange}} {{s.code}}</small></router-link></td>
+            <td>{{s.quantity}} 股</td><td>{{s.close==null?'缺少收盘价':'¥'+s.close}}</td><td>{{s.price_date||'—'}}</td>
+            <td><template v-if="s.market_value!=null">¥{{s.market_value}}</template>
+              <template v-else>未估值 <router-link :to="quoteImportDestination(s.exchange+s.code,day,route.fullPath)" :aria-label="'为 '+s.exchange+s.code+' 补行情'">补行情</router-link></template>
+            </td>
+          </tr></tbody>
+        </table>
+        <div class="holding-mobile" v-for="s in group.rows" :key="s.exchange+s.code">
         <router-link class="position-row"
           :to="{path:'/stock/positions/'+s.exchange+s.code+'/',query:{cutoff:cutoff||undefined}}">
           <span><strong>{{s.name||s.code}}</strong><small>{{s.exchange}} {{s.code}}</small></span>
@@ -37,4 +48,10 @@ const groups=computed(()=>[
 .position-row small{display:block;color:var(--color-text-3)}.position-row strong:first-child{color:rgb(var(--primary-6))}
 section h2{margin:18px 0 6px}span,strong{overflow-wrap:anywhere}
 @media(max-width:640px){.position-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.holdings-table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:right}
+th,td{padding:14px 8px;border-bottom:var(--line);overflow-wrap:anywhere}
+th{background:var(--canvas);font-weight:500;color:var(--quiet)}th:first-child,td:first-child{text-align:left}
+td small{display:block;color:var(--quiet);margin-top:4px}td a{color:var(--accent)}
+.holding-mobile{display:none}
+@media(max-width:900px){.holdings-table{display:none}.holding-mobile{display:block}}
 </style>

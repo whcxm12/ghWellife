@@ -15,3 +15,12 @@ For development start Python on 127.0.0.1:8000, then `npm run dev --prefix front
 `api/session` intentionally provides a CSRF token over same-origin JSON while both cookies remain HttpOnly and SameSite=Strict. JSON mutations include `csrf_token`. Model settings DTOs expose public configuration and `has_api_key`, never saved keys. Logout revokes the server session. The server resource route confines requests to the generated assets directory and serves the same shell on direct child-page refresh. CSP is unchanged.
 
 `npm run build` also copies installed dependency license notices using `notices.py`. The lockfile pins the full tree. Commit source, lockfile and generated `mywellife/static/frontend/` together; runtime package selection already includes these resources. Large bundle warning currently reflects the shared Arco component library; no build failure was suppressed.
+
+## Workbench browser checks
+
+After building, run the following from the repository root with Python Playwright and its Chromium browser installed. The check starts a temporary loopback server, uses synthetic data and exercises both responsive layouts and recovery after a saved change. Set `CHROMIUM_PATH` to choose a compatible browser executable. Set `OUTPUT_DIR` outside the repository for optional screenshots.
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+python -B test/browser/workbench.py
+```

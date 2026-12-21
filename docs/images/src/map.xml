@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="draw.io">
+  <diagram name="MyWellife · 页面功能架构" id="map">
+    <mxGraphModel dx="830" dy="548" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="830" pageHeight="548" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="spacer" value="" vertex="1" style="opacity=0;html=1;whiteSpace=wrap;fontSize=12;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="0" y="0" width="830" height="548" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="MyWellife · 页面功能架构" vertex="1" style="text;fontStyle=1;fontColor=#242446;html=1;whiteSpace=wrap;fontSize=17;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="30" y="30" width="770" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="group0" value="" vertex="1" style="rounded=1;arcSize=4;html=1;whiteSpace=wrap;fontSize=12;fillColor=#e3f2fd;strokeColor=#90caf9;" parent="1">
+          <mxGeometry x="158" y="84" width="642" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="label0" value="访问入口" vertex="1" style="rounded=1;fontColor=#ffffff;fontStyle=1;arcSize=50;html=1;whiteSpace=wrap;fontSize=12;fillColor=#1565c0;strokeColor=none;" parent="1">
+          <mxGeometry x="30" y="107" width="108" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="group0_node0" value="登录与书签" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#90caf9;" parent="group0">
+          <mxGeometry x="16" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group0_node1" value="总驾驶舱" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#90caf9;" parent="group0">
+          <mxGeometry x="172" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group0_node2" value="导航与当前位置" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#90caf9;" parent="group0">
+          <mxGeometry x="328" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group0_node3" value="异常与重试" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#90caf9;" parent="group0">
+          <mxGeometry x="484" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group1" value="" vertex="1" style="rounded=1;arcSize=4;html=1;whiteSpace=wrap;fontSize=12;fillColor=#fff8e1;strokeColor=#ffe082;" parent="1">
+          <mxGeometry x="158" y="184" width="642" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="label1" value="任务管理" vertex="1" style="rounded=1;fontColor=#ffffff;fontStyle=1;arcSize=50;html=1;whiteSpace=wrap;fontSize=12;fillColor=#e65100;strokeColor=none;" parent="1">
+          <mxGeometry x="30" y="207" width="108" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="group1_node0" value="今日计划" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#ffe082;" parent="group1">
+          <mxGeometry x="16" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group1_node1" value="任务与项目" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#ffe082;" parent="group1">
+          <mxGeometry x="172" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group1_node2" value="目标管理" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#ffe082;" parent="group1">
+          <mxGeometry x="328" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group1_node3" value="每日总结" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#ffe082;" parent="group1">
+          <mxGeometry x="484" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group2" value="" vertex="1" style="rounded=1;arcSize=4;html=1;whiteSpace=wrap;fontSize=12;fillColor=#e8f5e9;strokeColor=#a5d6a7;" parent="1">
+          <mxGeometry x="158" y="284" width="642" height="134" as="geometry" />
+        </mxCell>
+        <mxCell id="label2" value="个人炒股" vertex="1" style="rounded=1;fontColor=#ffffff;fontStyle=1;arcSize=50;html=1;whiteSpace=wrap;fontSize=12;fillColor=#2e7d32;strokeColor=none;" parent="1">
+          <mxGeometry x="30" y="335" width="108" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="group2_node0" value="股票驾驶舱" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#a5d6a7;" parent="group2">
+          <mxGeometry x="16" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group2_node1" value="持仓与自选" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#a5d6a7;" parent="group2">
+          <mxGeometry x="172" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group2_node2" value="个股详情" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#a5d6a7;" parent="group2">
+          <mxGeometry x="328" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group2_node3" value="成交记录" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#a5d6a7;" parent="group2">
+          <mxGeometry x="484" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group2_node4" value="资金与权益" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#a5d6a7;" parent="group2">
+          <mxGeometry x="16" y="73" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group2_node5" value="盈亏分析" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#a5d6a7;" parent="group2">
+          <mxGeometry x="172" y="73" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group2_node6" value="数据管理" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#a5d6a7;" parent="group2">
+          <mxGeometry x="328" y="73" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group2_node7" value="操作追溯" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#a5d6a7;" parent="group2">
+          <mxGeometry x="484" y="73" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group3" value="" vertex="1" style="rounded=1;arcSize=4;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ede7f6;strokeColor=#b39ddb;" parent="1">
+          <mxGeometry x="158" y="440" width="642" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="label3" value="共用能力" vertex="1" style="rounded=1;fontColor=#ffffff;fontStyle=1;arcSize=50;html=1;whiteSpace=wrap;fontSize=12;fillColor=#4527a0;strokeColor=none;" parent="1">
+          <mxGeometry x="30" y="463" width="108" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="group3_node0" value="模型设置" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#b39ddb;" parent="group3">
+          <mxGeometry x="16" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group3_node1" value="改动日志" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#b39ddb;" parent="group3">
+          <mxGeometry x="172" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group3_node2" value="其他业务模块" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#b39ddb;" parent="group3">
+          <mxGeometry x="328" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="group3_node3" value="操作反馈" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#ffffff;strokeColor=#b39ddb;" parent="group3">
+          <mxGeometry x="484" y="17" width="142" height="44" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

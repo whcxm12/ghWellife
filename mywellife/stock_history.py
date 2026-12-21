@@ -3,6 +3,20 @@ import copy
 import json
 
 
+def _public_source(item):
+    # Old import records also occur inside correction snapshots and revisions.
+    if 'batch' in item and 'sheet' in item and 'row' in item:
+        item.pop('batch')
+        if item.get('receipt_id'):
+            item['batch'] = item['receipt_id']
+    return item
+
+
+def read_ledger_entry(payload):
+    """Read the public provenance of a ledger entry without changing its original."""
+    return json.loads(payload, object_hook=_public_source)
+
+
 class StockHistoryMixin:
     @staticmethod
     def _history_schema(connection):
@@ -11,7 +25,7 @@ class StockHistoryMixin:
     def _revision(self, connection, kind, key):
         self._history_schema(connection)
         row = connection.execute('SELECT payload,voided FROM stock_revisions WHERE object_type=? AND object_id=? ORDER BY id DESC LIMIT 1',(kind,str(key))).fetchone()
-        return (json.loads(row[0]),bool(row[1])) if row else None
+        return (read_ledger_entry(row[0]),bool(row[1])) if row else None
 
     def _records(self, connection):
         records=[]
@@ -22,13 +36,23 @@ class StockHistoryMixin:
 
     def _identity_records(self, connection):
         self._history_schema(connection)
-        return self._all_records(connection)+[json.loads(row[0]) for row in connection.execute("SELECT payload FROM stock_revisions WHERE object_type='stock_record'")]
+        return self._all_records(connection)+[read_ledger_entry(row[0]) for row in connection.execute("SELECT payload FROM stock_revisions WHERE object_type='stock_record'")]
 
     def _validate_identity(self, records, record):
         if record['kind'] in ('repo','repo_return'): self._repo_duplicate(records,record)
         for original in records:
             if record.get('broker_id') and record['broker_id'] == original.get('broker_id'):
                 raise ValueError(f'券商流水已保留，原记录 #{original["id"]}，请更正或恢复原记录。')
+
+    @staticmethod
+    def _audit_events(connection):
+        for row_id, payload in connection.execute('SELECT id,payload FROM stock_audit ORDER BY id'):
+            event = read_ledger_entry(payload)
+            if event['operation'] == 'import_failed':
+                event['object_id'] = f'failed-{row_id}'
+                after = event.get('after') or {}
+                event['after'] = {key: after[key] for key in ('row_count', 'failure_reason') if key in after}
+            yield event
 
     def history(self):
         with self.connect() as connection:
@@ -39,10 +63,10 @@ class StockHistoryMixin:
                 result.append(dict(id=original['id'],original=original,effective=revision[0] if revision else original,voided=revision[1] if revision else False))
             bars=[]
             for row in connection.execute('SELECT payload FROM stock_bars ORDER BY day,exchange,code'):
-                original=json.loads(row[0]);key=self._bar_key(original)
+                original=read_ledger_entry(row[0]);key=self._bar_key(original)
                 revision=self._revision(connection,'daily_bar',key)
                 bars.append(dict(id=key,original=original,effective=revision[0] if revision else original,voided=revision[1] if revision else False))
-            changes=[json.loads(r[0]) for r in connection.execute('SELECT payload FROM stock_audit ORDER BY id') if json.loads(r[0])['operation'] in ('correct','void','restore')]
+            changes=[e for e in self._audit_events(connection) if e['operation'] in ('correct','void','restore')]
             return dict(records=result,daily_bars=bars,changes=changes)
 
     def _change(self, kind, key, changes, operation, reason, actor, platform):
@@ -57,7 +81,7 @@ class StockHistoryMixin:
                 original=next((r for r in originals if r['id']==key),None)
             else:
                 self._market_schema(connection)
-                original=next((json.loads(row[0]) for row in connection.execute('SELECT payload FROM stock_bars') if self._bar_key(json.loads(row[0]))==key),None)
+                original=next((read_ledger_entry(row[0]) for row in connection.execute('SELECT payload FROM stock_bars') if self._bar_key(read_ledger_entry(row[0]))==key),None)
             if original is None: raise ValueError('原记录不存在。')
             revision=self._revision(connection,kind,key)
             before,voided=revision if revision else (original,False)
@@ -102,7 +126,7 @@ class StockHistoryMixin:
     def _history_bars(self, connection, cutoff):
         bars=[]
         for row in connection.execute('SELECT payload FROM stock_bars WHERE day<=? ORDER BY day,exchange,code',(cutoff,)):
-            original=json.loads(row[0]);revision=self._revision(connection,'daily_bar',self._bar_key(original))
+            original=read_ledger_entry(row[0]);revision=self._revision(connection,'daily_bar',self._bar_key(original))
             if not revision or not revision[1]: bars.append(revision[0] if revision else original)
         return bars
 

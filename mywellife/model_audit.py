@@ -7,6 +7,10 @@ from .audit import make_event
 MODEL_FIELDS = ('id', 'name', 'base_url', 'model', 'sort_order', 'auto_summary_allowed')
 
 
+class ModelUndoConflict(ValueError):
+    """A later configuration revision prevents restoring this snapshot."""
+
+
 def ordinary_models(tm):
     return [{key: item[key] for key in MODEL_FIELDS} for item in tm.list_public_ai_models()]
 
@@ -25,9 +29,12 @@ def audited_model(create=False):
                 try:
                     result = method(tm, *args, **kwargs)
                     current = ordinary_models(tm)
-                    changed = sorted({key for old, new in zip(previous, current)
-                                      for key in MODEL_FIELDS if old.get(key) != new.get(key)})
-                    if create: changed = list(MODEL_FIELDS)
+                    if create:
+                        changed = list(MODEL_FIELDS)
+                    else:
+                        original = {item['id']: item for item in previous}
+                        changed = sorted({key for item in current for key in MODEL_FIELDS
+                                          if original[item['id']][key] != item[key]})
                     if credential_event: changed.append('credential_configured' if create else 'credential_replaced')
                     if changed:
                         tm.data['model_edit_revision'] = tm.data.get('model_edit_revision', 0) + 1
@@ -56,7 +63,7 @@ def undo_model_edit(tm, event_id):
         if not recovery or not event: raise KeyError(event_id)
         if (recovery['used'] or recovery['revision'] != tm.data.get('model_edit_revision', 0)
                 or recovery['after'] != ordinary_models(tm)):
-            raise ValueError('后续模型配置已变更，请刷新后检查。')
+            raise ModelUndoConflict('后续模型配置已变更，请刷新后检查。')
         before = deepcopy(tm.data)
         try:
             for previous in recovery['before']:

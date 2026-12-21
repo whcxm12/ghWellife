@@ -1,5 +1,5 @@
 """Dashboard, model configuration and structured module page HTTP contracts."""
-from .audit import audit_context
+from .model_audit import ModelUndoConflict
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 from .task_api import BEIJING
@@ -34,6 +34,27 @@ def dashboard_sections(modules, task_management, now):
             sections.extend(sections_view(provider(now), module is task_management or callable(getattr(module,'get_frontend_page',None))))
     return sections
 
+def web_dashboard(modules, tm, stock, now):
+    """Include only current goal and portfolio fields needed by the signed-in workbench."""
+    with tm.lock:
+        task_sections = sections_view(tm.get_dashboard_sections(now))
+        periods = tm.get_goal_period_context(now)
+        goals = [
+            {**{key: g[key] for key in ('id', 'title', 'period_type', 'kind', 'target_value', 'actual_value')},
+             'progress': tm.get_dashboard_goal_status(g)}
+            for g in tm.list_goals() if g['period'] == periods['current_' + g['period_type']]
+        ]
+    state = stock.ledger.snapshot()
+    stock_sections = sections_view(stock.dashboard_from_snapshot(state))
+    others = dashboard_sections([m for m in modules if m is not tm and m is not stock], tm, now)
+    portfolio = {key: state[key] for key in (
+        'cash', 'market_value', 'repo_occupied', 'total_assets', 'known_market_value', 'valuation_date'
+    )}
+    portfolio['count'] = len(state['holdings'])
+    return {'sections': task_sections + stock_sections + others, 'modules': others,
+            'goals': goals, 'portfolio': portfolio}
+
+
 def module_page_view(page):
     # A module explicitly constructs public text, links and select actions. No HTML/config spread.
     return {'title':str(page['title']), 'sections':sections_view(page.get('sections',[])),
@@ -60,7 +81,7 @@ class DashboardPagesMixin:
             tm=self.task_management
             if action=='dashboard':
                 with audit_context(platform='web'):
-                    result={'sections':dashboard_sections(self.business_modules,tm,self.dashboard_now())}
+                    result=web_dashboard(self.business_modules,tm,self.stock_module,self.dashboard_now())
             elif action=='models':
                 with tm.lock:
                     result={'models':tm.list_public_ai_models(),
@@ -107,6 +128,7 @@ class DashboardPagesMixin:
                 with audit_context(platform='web'):
                     module.handle_frontend_action(data['path'],data['action'],data['model_id'],self.invoke_module_ai,self.dashboard_now().isoformat())
             self.send_json({'saved':True})
+        except ModelUndoConflict:self.send_json({'error':'后续模型配置已变更，无法退回。请刷新后检查最新配置。'},409)
         except AIModelError:self.send_json({'error':'模型暂不可用，配置与输入已保留，请重试。'},502)
         except KeyError:self.send_json({'error':'模型或模块不存在，请刷新。'},404)
         except (ValueError,TypeError,UnicodeError,OverflowError,RecursionError):self.send_json({'error':'保存失败，请检查名称、地址、模型、密钥及正整数顺序。'},400)

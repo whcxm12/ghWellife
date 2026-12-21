@@ -114,7 +114,6 @@ class StockImportMixin:
     def confirm_workbook(self, token, selected_rows, *, actor, platform='web'):
         if not isinstance(actor,str) or not actor.strip() or platform not in ('web','feishu','import'): raise ValueError('操作者和操作平台无效。')
         if not isinstance(token,str) or not isinstance(selected_rows,list) or not selected_rows: raise ValueError('请选择工作表及真实行号。')
-        context=dict(batch=token,selected_rows=copy.deepcopy(selected_rows))
         try:
             with self.connect() as connection:
                 if not connection.in_transaction:
@@ -136,7 +135,7 @@ class StockImportMixin:
                         if not isinstance(updates,dict) or any(k not in fields or not isinstance(v,str) or len(v)>2000 for k,v in updates.items()): raise ValueError('补齐字段无效。')
                         fields.update(updates)
                         record=self._import_record(sheet,fields,selection)
-                        provenance=dict(batch=token,receipt_id=stored[1],sheet=sheet,row=number,input=item['fields'],updates=updates,processed_fields=fields,
+                        provenance=dict(batch=stored[1],receipt_id=stored[1],sheet=sheet,row=number,input=item['fields'],updates=updates,processed_fields=fields,
                             historical_reason_confirmed=selection.get('historical_reason_confirmed') is True,order_confirmed=selection.get('order_confirmed') is True)
                         if sheet=='日K':
                             bar=record; key=(bar['exchange'],bar['code'],bar['date'])
@@ -174,8 +173,10 @@ class StockImportMixin:
                     connection.execute('INSERT INTO stock_bars VALUES (?,?,?,?)',(bar['exchange'],bar['code'],bar['date'],json.dumps(bar,ensure_ascii=False)))
                     self._market_audit(connection,actor,platform,'import','daily_bar',f"{bar['exchange']}:{bar['code']}:{bar['date']}",None,dict(bar,import_source=provenance))
                 connection.execute('UPDATE stock_workbook_previews SET processed=1 WHERE token=?',(token,))
-            return dict(saved=len(selected_rows),batch=token,receipt_id=stored[1])
+            return dict(saved=len(selected_rows),batch=stored[1],receipt_id=stored[1])
         except ValueError as error:
             with self.connect() as connection:
-                self._market_audit(connection,actor,platform,'import_failed','workbook',token,None,dict(context,failure_reason=str(error)))
+                # The audit row ID identifies the failure. Never persist the preview credential here.
+                self._market_audit(connection, actor, platform, 'import_failed', 'workbook',
+                                   None, None, dict(row_count=len(selected_rows), failure_reason=str(error)))
             raise

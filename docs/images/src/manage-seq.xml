@@ -1,0 +1,107 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="draw.io">
+  <diagram name="目标、总结及模型设置 · 改动退回" id="manage-seq">
+    <mxGraphModel dx="760" dy="664" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="760" pageHeight="664" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="spacer" value="" vertex="1" style="opacity=0;html=1;whiteSpace=wrap;fontSize=12;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="0" y="0" width="760" height="664" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="目标、总结及模型设置 · 改动退回" vertex="1" style="text;fontStyle=1;fontColor=#242446;html=1;whiteSpace=wrap;fontSize=17;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="30" y="30" width="700" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_0_82" value="本人" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1">
+          <mxGeometry x="38" y="82" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_0_598" value="本人" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1">
+          <mxGeometry x="38" y="598" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="link_6" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=none;dashed=1;strokeColor=#999999;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="98" y="118" as="sourcePoint" />
+            <mxPoint x="98" y="598" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="actor_1_82" value="网页" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#e1d5e7;strokeColor=#9673a6;" parent="1">
+          <mxGeometry x="320" y="82" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_1_598" value="网页" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#e1d5e7;strokeColor=#9673a6;" parent="1">
+          <mxGeometry x="320" y="598" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="link_9" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=none;dashed=1;strokeColor=#999999;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="118" as="sourcePoint" />
+            <mxPoint x="380" y="598" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="actor_2_82" value="所属业务模块" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1">
+          <mxGeometry x="602" y="82" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_2_598" value="所属业务模块" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1">
+          <mxGeometry x="602" y="598" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="link_12" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=none;dashed=1;strokeColor=#999999;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="662" y="118" as="sourcePoint" />
+            <mxPoint x="662" y="598" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_13" edge="1" value="查看改动日志并选择可退回的编辑" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="98" y="161" as="sourcePoint" />
+            <mxPoint x="380" y="161" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_14" edge="1" value="说明影响范围，模型密钥保持不变" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="204" as="sourcePoint" />
+            <mxPoint x="98" y="204" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_15" edge="1" value="确认退回" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="98" y="247" as="sourcePoint" />
+            <mxPoint x="380" y="247" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_16" edge="1" value="提交所选编辑记录，检查后续改动" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="290" as="sourcePoint" />
+            <mxPoint x="662" y="290" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="stage_4" value="没有冲突且可退回" vertex="1" style="rounded=0;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#f2f4fa;strokeColor=#c5cfdf;" parent="1">
+          <mxGeometry x="38" y="308" width="684" height="29" as="geometry" />
+        </mxCell>
+        <mxCell id="link_18" edge="1" value="恢复可退回字段，记录新的退回日志" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="662" y="376" as="sourcePoint" />
+            <mxPoint x="380" y="376" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_19" edge="1" value="更新记录和改动日志" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="419" as="sourcePoint" />
+            <mxPoint x="98" y="419" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="stage_7" value="后续变更阻止本次退回" vertex="1" style="rounded=0;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#f2f4fa;strokeColor=#c5cfdf;" parent="1">
+          <mxGeometry x="38" y="437" width="684" height="29" as="geometry" />
+        </mxCell>
+        <mxCell id="link_21" edge="1" value="拒绝退回，保留当前状态" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="662" y="505" as="sourcePoint" />
+            <mxPoint x="380" y="505" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_22" edge="1" value="说明原因并引导核对后续记录" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="548" as="sourcePoint" />
+            <mxPoint x="98" y="548" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

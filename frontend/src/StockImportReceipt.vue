@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed} from 'vue'
+import StockImportSteps from './StockImportSteps.vue'
 import {recordDestination} from './stock-query'
 import {kinds,type Audit} from './stock-types'
 
@@ -7,7 +8,8 @@ const props=defineProps<{audit:Audit[];receiptId:string;today:string}>()
 const entries=computed(()=>props.audit.filter(a=>a.operation==='import' && a.after?.import_source?.receipt_id===props.receiptId))
 const groups=computed(()=>[
   {label:'成交',rows:entries.value.filter(a=>a.after?.import_source?.sheet==='股票成交')},
-  {label:'资金与权益',rows:entries.value.filter(a=>a.object_type==='stock_record' && a.after?.import_source?.sheet!=='股票成交')},
+  {label:'资金',rows:entries.value.filter(a=>['资金','逆回购'].includes(a.after?.import_source?.sheet||''))},
+  {label:'权益',rows:entries.value.filter(a=>['股息','红股'].includes(a.after?.import_source?.sheet||''))},
   {label:'日 K 行情',rows:entries.value.filter(a=>a.object_type==='daily_bar')},
 ])
 function destination(a:Audit) {
@@ -18,6 +20,7 @@ function destination(a:Audit) {
 }
 </script>
 <template><a-card class="batch-receipt" title="本批入账明细">
+  <StockImportSteps v-if="entries.length" :current="4"/>
   <p v-if="entries.length" role="status">本次已导入 {{entries.length}} 行</p>
   <p v-else>未找到此批次的入账记录。</p>
   <section v-for="group in groups.filter(g=>g.rows.length)" :key="group.label" :aria-label="group.label">

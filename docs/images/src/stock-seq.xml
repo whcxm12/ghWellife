@@ -1,0 +1,155 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="draw.io">
+  <diagram name="股票账本 · 两种独立操作" id="stock-seq">
+    <mxGraphModel dx="760" dy="1008" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="760" pageHeight="1008" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="spacer" value="" vertex="1" style="opacity=0;html=1;whiteSpace=wrap;fontSize=12;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="0" y="0" width="760" height="1008" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="股票账本 · 两种独立操作" vertex="1" style="text;fontStyle=1;fontColor=#242446;html=1;whiteSpace=wrap;fontSize=17;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="30" y="30" width="700" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_0_82" value="本人" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1">
+          <mxGeometry x="38" y="82" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_0_942" value="本人" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1">
+          <mxGeometry x="38" y="942" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="link_6" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=none;dashed=1;strokeColor=#999999;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="98" y="118" as="sourcePoint" />
+            <mxPoint x="98" y="942" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="actor_1_82" value="网页" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#e1d5e7;strokeColor=#9673a6;" parent="1">
+          <mxGeometry x="320" y="82" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_1_942" value="网页" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#e1d5e7;strokeColor=#9673a6;" parent="1">
+          <mxGeometry x="320" y="942" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="link_9" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=none;dashed=1;strokeColor=#999999;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="118" as="sourcePoint" />
+            <mxPoint x="380" y="942" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="actor_2_82" value="股票账本" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1">
+          <mxGeometry x="602" y="82" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="actor_2_942" value="股票账本" vertex="1" style="rounded=1;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1">
+          <mxGeometry x="602" y="942" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="link_12" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=none;dashed=1;strokeColor=#999999;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="662" y="118" as="sourcePoint" />
+            <mxPoint x="662" y="942" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="stage_0" value="按当前条件导出" vertex="1" style="rounded=0;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#f2f4fa;strokeColor=#c5cfdf;" parent="1">
+          <mxGeometry x="38" y="136" width="684" height="29" as="geometry" />
+        </mxCell>
+        <mxCell id="link_14" edge="1" value="设置股票、周期、日期或记录类型" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="98" y="204" as="sourcePoint" />
+            <mxPoint x="380" y="204" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_15" edge="1" value="按所选条件查找记录" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="247" as="sourcePoint" />
+            <mxPoint x="662" y="247" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_16" edge="1" value="返回结果和统计" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="662" y="290" as="sourcePoint" />
+            <mxPoint x="380" y="290" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_17" edge="1" value="展示记录和当前范围" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="333" as="sourcePoint" />
+            <mxPoint x="98" y="333" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_18" edge="1" value="导出当前筛选结果" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="98" y="376" as="sourcePoint" />
+            <mxPoint x="380" y="376" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_19" edge="1" value="提交相同条件" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="419" as="sourcePoint" />
+            <mxPoint x="662" y="419" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_20" edge="1" value="返回工作簿并记录导出" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="662" y="462" as="sourcePoint" />
+            <mxPoint x="380" y="462" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_21" edge="1" value="获取工作簿" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="505" as="sourcePoint" />
+            <mxPoint x="98" y="505" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="stage_9" value="导入工作簿" vertex="1" style="rounded=0;fontStyle=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#f2f4fa;strokeColor=#c5cfdf;" parent="1">
+          <mxGeometry x="38" y="523" width="684" height="29" as="geometry" />
+        </mxCell>
+        <mxCell id="link_23" edge="1" value="选择文件" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="98" y="591" as="sourcePoint" />
+            <mxPoint x="380" y="591" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_24" edge="1" value="提交预览" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="634" as="sourcePoint" />
+            <mxPoint x="662" y="634" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_25" edge="1" value="返回预览及待补齐项，尚未入账" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="662" y="677" as="sourcePoint" />
+            <mxPoint x="380" y="677" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_26" edge="1" value="展示可选记录及问题" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="720" as="sourcePoint" />
+            <mxPoint x="98" y="720" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_27" edge="1" value="补齐并勾选，确认导入" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="98" y="763" as="sourcePoint" />
+            <mxPoint x="380" y="763" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_28" edge="1" value="提交所选记录并重新核验" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="806" as="sourcePoint" />
+            <mxPoint x="662" y="806" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_29" edge="1" value="核验成功后入账，返回批次凭证" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="662" y="849" as="sourcePoint" />
+            <mxPoint x="380" y="849" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="link_30" edge="1" value="核对成交、资金与权益明细" style="exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=open;dashed=1;strokeColor=#3c4b61;verticalAlign=bottom;" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="892" as="sourcePoint" />
+            <mxPoint x="98" y="892" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

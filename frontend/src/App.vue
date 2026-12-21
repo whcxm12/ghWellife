@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { IconMenuFold, IconMenuUnfold } from '@arco-design/web-vue/es/icon'
-import { request, SESSION_EXPIRED_EVENT, type Session } from './api'
+import { IconMenuFold, IconMenuUnfold, IconApps, IconCheckSquare, IconBarChart, IconSettings, IconBook, IconRight, IconDown, IconDashboard } from '@arco-design/web-vue/es/icon'
+import { request, ACCESS_DENIED_EVENT, SESSION_EXPIRED_EVENT, type Session } from './api'
 import { basePath, router } from './main'
 import DashboardWorkspace from './DashboardWorkspace.vue'
 import FrontendResult from './FrontendResult.vue'
@@ -28,8 +28,56 @@ const error = ref('')
 const busy = ref(false)
 const recovering = ref(false)
 const loginPending = computed(() => busy.value || recovering.value)
+const forbidden = ref(false)
+function concealWorkspace() {
+  if (!session.value?.authenticated) return
+  forbidden.value = true
+  if (current.value !== 'stock') return
+  workbookDraft.value = createWorkbookDraft()
+  quoteSession.value = createQuoteSession()
+}
+watch([() => route.path, () => session.value?.authenticated], () => { forbidden.value=false })
 const menuOpen = ref(false)
+const menuTrigger = ref<{ $el: HTMLButtonElement }>()
+const menuLinks = new Map<string, HTMLAnchorElement>()
+function bindMenuLink(key: string, link: unknown) {
+  if (link instanceof HTMLAnchorElement) menuLinks.set(key, link)
+  else menuLinks.delete(key)
+}
 const collapsed = ref(false)
+const navIcons:Record<string,typeof IconApps> = {
+  dashboard: IconDashboard, task_management: IconCheckSquare, stock: IconBarChart,
+  settings: IconSettings, reading: IconBook,
+}
+const hiddenGroups=ref<string[]>([])
+function toggleGroup(key:string){
+  collapsed.value=false
+  if(key==='stock')stockExpanded.value=!stockExpanded.value
+  else hiddenGroups.value=hiddenGroups.value.includes(key)
+    ?hiddenGroups.value.filter(k=>k!==key):[...hiddenGroups.value,key]
+}
+function expanded(key:string){
+  return key==='stock'?stockExpanded.value:!hiddenGroups.value.includes(key)
+}
+function closeMenu(){
+  if(!menuOpen.value)return
+  menuOpen.value=false
+  nextTick(() => menuTrigger.value?.$el.focus())
+}
+const narrow=window.matchMedia('(max-width:768px)')
+function resizeMenu(){menuOpen.value=false;if(narrow.matches)collapsed.value=false}
+onMounted(()=>narrow.addEventListener('change',resizeMenu))
+onUnmounted(()=>narrow.removeEventListener('change',resizeMenu))
+function toggleMenu(){
+  if(menuOpen.value)return closeMenu()
+  menuOpen.value=true
+  nextTick(() => {
+    const target = menuLinks.get(activeItem.value?.key ?? '')
+      ?? menuLinks.get(parentItem.value?.key ?? '')
+      ?? menuLinks.get(session.value?.navigation[0]?.key ?? '')
+    target?.focus()
+  })
+}
 const username = ref('')
 const password = ref('')
 
@@ -68,7 +116,11 @@ const activeItem = computed(() => {
   }
   return selected
 })
-watch(() => route.fullPath, () => { menuOpen.value = false })
+const parentItem = computed(()=>session.value?.navigation.find(item=>item.children?.includes(activeItem.value!)))
+watch(() => route.fullPath, () => {
+  menuOpen.value=false
+  if(parentItem.value)hiddenGroups.value=hiddenGroups.value.filter(key=>key!==parentItem.value?.key)
+})
 
 function returnDestination(value: unknown): string {
   if (typeof value !== 'string') return '/'
@@ -150,16 +202,20 @@ async function logout() {
   }
 }
 onMounted(() => {
+  window.addEventListener(ACCESS_DENIED_EVENT, concealWorkspace)
   window.addEventListener(SESSION_EXPIRED_EVENT, recoverSession)
   if (session.value) void alignSessionRoute()
 })
-onUnmounted(() => window.removeEventListener(SESSION_EXPIRED_EVENT, recoverSession))
+onUnmounted(() => {
+  window.removeEventListener(ACCESS_DENIED_EVENT, concealWorkspace)
+  window.removeEventListener(SESSION_EXPIRED_EVENT, recoverSession)
+})
 </script>
 
 <template>
   <a class="skip-link" href="#content">跳到主要内容</a>
   <main v-if="connectionError" id="content" tabindex="-1">
-    <FrontendResult :status="503" retry @retry="startSession"/>
+    <FrontendResult :status="503" offline retry @retry="startSession"/>
   </main>
   <main v-else-if="!session" id="content" class="loading" role="status" aria-label="加载页面"><span class="startup-line startup-heading"></span></main>
   <main v-else-if="!session.authenticated" id="content" class="login-page" tabindex="-1">
@@ -177,9 +233,9 @@ onUnmounted(() => window.removeEventListener(SESSION_EXPIRED_EVENT, recoverSessi
       </form>
     </section>
   </main>
-  <div v-else class="shell" :class="{ 'menu-open': menuOpen, 'is-collapsed': collapsed }" @keydown.esc="menuOpen = false">
+  <div v-else class="shell" :class="{ 'menu-open': menuOpen, 'is-collapsed': collapsed }" @keydown.esc="closeMenu">
     <header class="topbar">
-      <a-button class="mobile-toggle" aria-controls="main-navigation" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">菜单</a-button>
+      <a-button ref="menuTrigger" class="mobile-toggle" aria-controls="main-navigation" :aria-expanded="menuOpen" @click="toggleMenu">菜单</a-button>
       <router-link class="brand" to="/" @click="menuOpen = false"><span class="brand-mark">W</span>MyWellife</router-link>
       <a-button class="collapse-toggle" type="text" aria-controls="main-navigation" :aria-expanded="!collapsed"
                 :aria-label="collapsed ? '展开导航' : '收起导航'" @click="collapsed = !collapsed">
@@ -188,19 +244,25 @@ onUnmounted(() => window.removeEventListener(SESSION_EXPIRED_EVENT, recoverSessi
       <span class="topbar-caption">个人事务工作台</span>
       <a-button :loading="busy" @click="logout">退出</a-button>
     </header>
-    <button v-if="menuOpen" class="menu-backdrop" aria-label="关闭菜单" @click="menuOpen = false"></button>
+    <button v-if="menuOpen" class="menu-backdrop" aria-label="关闭菜单" @click="closeMenu"></button>
     <aside id="main-navigation" class="sidebar">
       <nav aria-label="主导航">
         <ul>
-          <li v-for="item in session.navigation" :key="item.key">
+          <li v-for="item in session.navigation" :key="item.key" :class="{'nav-settings':item.key==='settings'}">
+            <div class="nav-group">
             <router-link :to="pageRoute(item.path)" custom v-slot="{ href, navigate }">
-              <a :href="href" :class="{ 'is-current': activeItem === item }" :aria-current="activeItem === item ? 'page' : undefined"
-                 @click="menuOpen = false; navigate($event)">{{ item.label }}</a>
+              <a :ref="el => bindMenuLink(item.key, el)" :href="href" :title="item.label" :aria-label="item.label" :class="{ 'is-current': activeItem === item || (parentItem===item && (collapsed||!expanded(item.key))) }" :aria-current="activeItem === item ? 'page' : undefined"
+                 @click="menuOpen = false; navigate($event)"><component :is="navIcons[item.key]||IconApps" aria-hidden="true"/><span>{{ item.label }}</span></a>
             </router-link>
-            <ul v-if="item.children?.length && (item.key !== 'stock' || stockExpanded)">
+            <button v-if="item.children?.length" type="button" :aria-expanded="expanded(item.key)"
+                :aria-label="(expanded(item.key)?'收起':'展开')+item.label" @click="toggleGroup(item.key)">
+                <IconDown v-if="expanded(item.key)"/><IconRight v-else/>
+              </button>
+            </div>
+            <ul v-if="item.children?.length && expanded(item.key)">
               <li v-for="child in item.children" :key="child.key">
                 <router-link :to="pageRoute(child.path)" custom v-slot="{ href, navigate }">
-                  <a :href="href" :class="{ 'is-current': activeItem === child }" :aria-current="activeItem === child ? 'page' : undefined"
+                  <a :ref="el => bindMenuLink(child.key, el)" :href="href" :class="{ 'is-current': activeItem === child }" :aria-current="activeItem === child ? 'page' : undefined"
                      @click="menuOpen = false; navigate($event)">{{ child.label }}</a>
                 </router-link>
               </li>
@@ -209,14 +271,20 @@ onUnmounted(() => window.removeEventListener(SESSION_EXPIRED_EVENT, recoverSessi
         </ul>
       </nav>
     </aside>
-    <main id="content" class="content" tabindex="-1">
+    <main id="content" class="content" :inert="menuOpen" tabindex="-1">
       <a-alert v-if="error" type="error" role="alert">{{ error }}</a-alert>
-      <div class="breadcrumb">MyWellife / {{ sectionLabel[current] }}</div>
-      <TasksWorkspace v-if="isTasks" :csrf="session.csrf_token"/>
+      <nav class="breadcrumb" aria-label="面包屑">
+        <router-link to="/">MyWellife</router-link>
+        <template v-if="parentItem"><IconRight/><router-link :to="pageRoute(parentItem.path)">{{parentItem.label}}</router-link></template>
+        <IconRight/><router-link v-if="route.path.startsWith('/stock/positions/') && route.path!=='/stock/positions/'" :to="{path:'/stock/positions/',query:{cutoff:route.query.cutoff,tab:route.query.tab}}">持仓与自选</router-link><span v-else>{{activeItem?.label||sectionLabel[current]}}</span>
+        <template v-if="route.path.startsWith('/stock/positions/') && route.path!=='/stock/positions/'"><IconRight/>个股详情</template>
+      </nav>
+      <FrontendResult v-if="forbidden" :status="403" retry @retry="forbidden=false"/>
+      <TasksWorkspace v-else-if="isTasks" :csrf="session.csrf_token"/>
       <GoalsWorkspace v-else-if="current === 'goals'" :csrf="session.csrf_token"/>
       <SummariesWorkspace v-else-if="current === 'summaries'" :csrf="session.csrf_token"/>
       <TodayWorkspace v-else-if="current === 'daily_plan'" :csrf="session.csrf_token"/>
-      <DashboardWorkspace v-else-if="current === 'dashboard'"/>
+      <DashboardWorkspace v-else-if="current === 'dashboard'" :csrf="session.csrf_token"/>
       <ModelsWorkspace v-else-if="current === 'settings'" :csrf="session.csrf_token"/>
       <StockWorkspace ref="stockWorkspace" :key="session.csrf_token" :workbook-draft="workbookDraft" :quote-session="quoteSession" v-else-if="current === 'stock'" :csrf="session.csrf_token"/>
       <ModuleWorkspace v-else-if="route.path !== '/login/'" :key="route.path" :csrf="session.csrf_token"/>

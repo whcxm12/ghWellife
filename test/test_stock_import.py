@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -5,6 +6,33 @@ from mywellife.stock import StockLedger
 from mywellife.xlsx import workbook, read_workbook
 
 class WorkbookImportTest(unittest.TestCase):
+    def test_legacy_import_identifiers_never_reappear_in_history_or_reports(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = StockLedger(Path(folder) / 'stock.sqlite3')
+            ledger.add_funding('deposit', '100', '2025-01-01T09:00:00', actor='demo')
+            # Recreate the pre-upgrade layout without rewriting any live records.
+            old = 'old-preview-fixture'
+            source = dict(entry='import', sheet='资金', row=2, batch=old, receipt_id='public-receipt')
+            with ledger.connect() as connection:
+                row = connection.execute('SELECT payload FROM stock_records WHERE id=1').fetchone()
+                original = dict(json.loads(row[0]), source=source)
+                connection.execute('UPDATE stock_records SET payload=? WHERE id=1', (json.dumps(original),))
+                for event in [
+                    dict(operation='import_failed', object_id=old, object_type='workbook',
+                         after=dict(batch=old, selected_rows=[{'row': 2}], failure_reason='未补齐')),
+                    dict(operation='import', object_id=1, object_type='stock_record',
+                         after=dict(original, import_source=source)),
+                    dict(operation='correct', object_id=1, object_type='stock_record',
+                         before=original, after=original)
+                ]:
+                    connection.execute('INSERT INTO stock_audit(payload) VALUES (?)', (json.dumps(event),))
+            snapshot = ledger.snapshot()
+            self.assertNotIn(old, json.dumps(snapshot))
+            self.assertNotIn(old, json.dumps(ledger.history()))
+            self.assertEqual(snapshot['records'][0]['source']['batch'], 'public-receipt')
+            self.assertEqual(snapshot['audit'][-3]['after']['failure_reason'], '未补齐')
+            self.assertEqual(snapshot['audit'][-3]['object_id'], ledger.snapshot()['audit'][-3]['object_id'])
+
     def test_confirmed_same_second_order_controls_fifo_and_corrections(self):
         with tempfile.TemporaryDirectory() as folder:
             ledger=StockLedger(Path(folder)/'stock.sqlite3')
@@ -64,6 +92,10 @@ class WorkbookImportTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'日K'):
                 ledger.confirm_workbook(preview['token'],failed,actor='demo',platform='feishu')
             after_failure=ledger.snapshot()
+            failed_event = after_failure['audit'][-1]
+            self.assertEqual(failed_event['operation'], 'import_failed')
+            self.assertRegex(failed_event['object_id'], r'^failed-\d+$')
+            self.assertNotIn(preview['token'], json.dumps(after_failure))
             for key in ('cash','holdings','daily_bars','records','market_value','repo_occupied'):
                 self.assertEqual(after_failure[key],before[key])
             self.assertEqual(ledger.period_profit('month','2026-12-10')['total']['profit'],'0.00')
@@ -82,7 +114,9 @@ class WorkbookImportTest(unittest.TestCase):
             self.assertTrue(all(a['before'] is None for a in imported))
             bar_source=next(a['after']['import_source'] for a in imported if a['after']['import_source']['sheet']=='日K')
             self.assertEqual((bar_source['input']['close'],bar_source['updates'],bar_source['processed_fields']['close']),('11',{'close':'12'},'12'))
-            self.assertEqual(bar_source['batch'],preview['token'])
+            self.assertEqual(bar_source['batch'],bar_source['receipt_id'])
+            self.assertNotIn(preview['token'], json.dumps(state))
+            self.assertNotIn(preview['token'], json.dumps(ledger.history()))
             report=ledger.period_profit('month','2026-12-10')
             self.assertEqual((report['total']['profit'],report['total']['closing_unrealized'],report['total']['net_dividend']),('338.00','318.00','20.00'))
             self.assertEqual(report['repo_net_income'],'-1.00')
@@ -162,12 +196,15 @@ class WorkbookImportTest(unittest.TestCase):
                 status,body=call('stock/workbook-preview',raw,True,csrf);self.assertEqual(status,200)
                 token=json.loads(body)['token']
                 data=dict(token=token,rows=[dict(sheet=s,row=2) for s in ('资金','股票成交','日K')],csrf_token=csrf)
-                self.assertEqual(call('stock/workbook-confirm',data)[0],200)
+                status, confirmation = call('stock/workbook-confirm',data)
+                self.assertEqual(status,200)
+                self.assertNotIn(token.encode(), confirmation)
                 snapshot=json.loads(call('stock?date=2026-01-31')[1])
                 report=json.loads(call('stock/profit?period=month&anchor=2026-01-15')[1])
                 self.assertEqual((snapshot['cash'],snapshot['market_value'],snapshot['total_assets']),('998.00','1200.00','2198.00'))
                 self.assertEqual((report['total']['profit'],report['total']['closing_unrealized']),('198.00','198.00'))
                 self.assertEqual(call('stock/workbook-confirm',data)[0],400)
+                self.assertNotIn(token.encode(), call('stock')[1])
             finally:server.shutdown();server.server_close();thread.join()
 
     def test_same_batch_repo_return_uses_explicit_sheet_row_reference(self):

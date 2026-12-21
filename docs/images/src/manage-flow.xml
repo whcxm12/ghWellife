@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="draw.io">
+  <diagram name="改动日志 · 退回编辑" id="manage-flow">
+    <mxGraphModel dx="660" dy="650" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="660" pageHeight="650" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="spacer" value="" vertex="1" style="opacity=0;html=1;whiteSpace=wrap;fontSize=12;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="0" y="0" width="660" height="650" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="改动日志 · 退回编辑" vertex="1" style="text;fontStyle=1;fontColor=#242446;html=1;whiteSpace=wrap;fontSize=17;fillColor=none;strokeColor=none;" parent="1">
+          <mxGeometry x="30" y="30" width="600" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="entry" value="打开改动日志" vertex="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1">
+          <mxGeometry x="110" y="84" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="prepare" value="核对退回范围并确认" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1">
+          <mxGeometry x="78" y="174" width="204" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="choice" value="后续有冲突？" vertex="1" style="rhombus;html=1;whiteSpace=wrap;fontSize=12;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1">
+          <mxGeometry x="78" y="268" width="204" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="alternate" value="说明冲突并阻止退回" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1">
+          <mxGeometry x="378" y="279" width="204" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="perform" value="恢复允许退回的普通字段" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1">
+          <mxGeometry x="78" y="394" width="204" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="outcome" value="记录退回操作并刷新详情" vertex="1" style="rounded=1;html=1;whiteSpace=wrap;fontSize=12;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1">
+          <mxGeometry x="78" y="488" width="204" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="success" value="核对结果" vertex="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1">
+          <mxGeometry x="110" y="580" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="exit" value="保留现状" vertex="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1">
+          <mxGeometry x="410" y="394" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="link_12" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="1" source="entry" target="prepare">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_13" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="1" source="prepare" target="choice">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_14" edge="1" value="有" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="1" source="choice" target="alternate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_15" edge="1" value="无" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="1" source="choice" target="perform">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_16" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="1" source="perform" target="outcome">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_17" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="1" source="outcome" target="success">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link_18" edge="1" value="" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;fontSize=12;html=1;whiteSpace=wrap;labelBackgroundColor=#ffffff;endArrow=block;dashed=0;strokeColor=#3c4b61;edgeStyle=orthogonalEdgeStyle;rounded=0;" parent="1" source="alternate" target="exit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

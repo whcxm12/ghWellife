@@ -1,12 +1,19 @@
 export interface NavigationItem {key:string;label:string;path:string;children?:NavigationItem[];frontend?:boolean}
 export interface Session {authenticated:boolean;csrf_token:string;base_path:string;navigation:NavigationItem[]}
 let sessionGeneration = 0
+// Only the newest read of each resource may deny access to the active workspace.
+const latestRead = new Map<string, symbol>()
 export const SESSION_EXPIRED_EVENT = 'mywellife-session-expired'
+export const ACCESS_DENIED_EVENT = 'mywellife-access-denied'
 export class RequestError extends Error {
- constructor(readonly status:number, message:string) { super(message) }
+ constructor(readonly status:number, message:string, readonly csrfFailure=false) { super(message) }
+ get accessDenied(){return this.status===401 || (this.status===403 && !this.csrfFailure)}
 }
 async function transport(base:string,path:string,options:RequestInit={},binary=false):Promise<any> {
- const generation=sessionGeneration
+ const generation=sessionGeneration, origin=window.location.pathname
+ const resource=path.split('?',1)[0]
+ const read=options.method==='GET' ? Symbol() : undefined
+ if(read)latestRead.set(resource,read)
  const response=await fetch(base+'api/'+path,{credentials:'same-origin',...options})
  if(response.ok && binary)return response.blob()
  const result=await response.json().catch(() => null)
@@ -14,18 +21,28 @@ async function transport(base:string,path:string,options:RequestInit={},binary=f
  if(response.ok && (path==='login'||path==='logout')) sessionGeneration+=1
  if(!response.ok) {
   if(response.status===401 && path!=='login' && generation===sessionGeneration) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+  // Task and legacy form endpoints use different CSRF error bodies.
+  const csrfFailure=response.status===403 && options.method==='POST' &&
+    (result?.error==='csrf' || result?.error==='安全令牌已失效，请刷新页面后重试。')
+  const active=generation===sessionGeneration && origin===window.location.pathname
+  if(response.status===403 && !csrfFailure && active && (!read || latestRead.get(resource)===read)){
+   window.dispatchEvent(new Event(ACCESS_DENIED_EVENT))
+  }
   const messages:Record<string,string>={undo_conflict:'此编辑之后已有改动，无法退回。请刷新任务和日志，后续改动已保留。',stale_confirmation:'已跨过北京时间日期，请刷新后重新提交完成并确认新的下次到期日。',stale_version:'任务已变更，请保留输入，刷新后重新编辑。',not_found:'任务已删除或不存在，请刷新列表。',invalid_fields:'保存失败：请检查任务名称（1–500字）、说明（最多10000字）、项目和日期。',csrf:'安全校验失效，请刷新页面后重试。',unauthenticated:'登录已失效，请重新登录。',request_size:'内容过长，请缩短后重试。'}
-  throw new RequestError(response.status, messages[result?.error] || result?.error || '请求失败，请稍后重试。')
+  throw new RequestError(response.status, messages[result?.error] || result?.error || '请求失败，请稍后重试。',csrfFailure)
  }
  return result
 }
+/** Send a same-origin JSON request, with form data only on writes. */
 export async function request<T>(base:string,path:string,data?:Record<string,unknown>):Promise<T> {
  return transport(base,path,{headers:data?{'Content-Type':'application/json'}:{},method:data?'POST':'GET',body:data?JSON.stringify(data):undefined})
 }
+/** Upload a workbook for preview without changing the ledger. */
 export async function uploadWorkbook<T>(base:string,path:string,file:File,csrf:string):Promise<T> {
  if(file.size>4*1024*1024)throw new Error('工作簿不得超过4MB。')
  return transport(base,path,{method:'POST',headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','X-CSRF-Token':csrf},body:file})
 }
+/** Download a workbook only after a successful response. */
 export async function downloadWorkbook(base:string,path:string,data?:Record<string,unknown>):Promise<void> {
  const blob=await transport(base,path,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined},true)
  const url=URL.createObjectURL(blob),a=document.createElement('a')
