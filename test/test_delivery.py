@@ -128,8 +128,9 @@ class Delivery(unittest.TestCase):
 
     def test_rehearsal_needs_three_phases_and_real_counts(self):
         from scripts.quality import rehearsal_result
-        evidence = [dict(stage=stage, status='passed', elapsed_ms=10)
-                    for stage in ('startup', 'business', 'layout')]
+        evidence = []
+        for stage in ('startup', 'business', 'layout'):
+            evidence.extend([dict(stage=stage, status='running'), dict(stage=stage, status='passed', elapsed_ms=10)])
         counts = dict(status='passed', scope='loopback', unchanged=True, assets=3, anonymous=8,
                       history=18, layouts=48, errors=0, writes=0)
         for rows, expected in [(evidence + [counts], 'passed'), ([counts], 'failed'),
@@ -141,7 +142,7 @@ class Delivery(unittest.TestCase):
     def test_timeout_preserves_last_stage_without_raw_logs(self):
         from unittest.mock import patch
         from scripts.quality import command
-        records = [dict(stage='startup', status='passed', elapsed_ms=120),
+        records = [dict(stage='startup', status='running'), dict(stage='startup', status='passed', elapsed_ms=120),
                    dict(stage='business', status='running')]
         partial = '\n'.join(map(json.dumps, records)) + '\n{"private":'
         error = subprocess.TimeoutExpired('private', 240, output=partial.encode())

@@ -1,20 +1,28 @@
+import { fileURLToPath } from 'node:url'
 import ts from '@typescript-eslint/parser'
 import vue from 'vue-eslint-parser'
+
+const transportPath = fileURLToPath(new URL('./src/api.ts', import.meta.url))
 
 function property(node) {
   return node.computed ? node.property?.value : node.property?.name
 }
 
+function insideTransport(context, node) {
+  const owner = context.sourceCode.getAncestors(node).findLast(parent =>
+    ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(parent.type))
+  return owner?.type === 'FunctionDeclaration' && owner.id?.name === 'transport' && owner.parent.type === 'Program'
+}
+
 function boundaries(context) {
   const isVue = context.filename.endsWith('.vue')
-  const isTransport = context.filename.replaceAll('\\', '/').endsWith('/src/api.ts')
+  const isTransport = context.filename === transportPath
   const report = (node, message) => context.report({ node, message })
   const listeners = {
     CallExpression(node) {
       const callee = node.callee
       const method = callee.type === 'MemberExpression' ? property(callee) : callee.name
-      if (method === 'fetch' && !(isTransport && context.sourceCode.getAncestors(node)
-        .some(parent => parent.type === 'FunctionDeclaration' && parent.id?.name === 'transport'))) {
+      if (method === 'fetch' && !(isTransport && insideTransport(context, node))) {
         report(node, '请使用 api.ts 的请求封装')
       }
       if (method === 'XMLHttpRequest') report(node, '禁止直接发送 XMLHttpRequest')

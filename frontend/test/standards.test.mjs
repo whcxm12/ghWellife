@@ -26,7 +26,16 @@ test('file and function limits and the exact API transport boundary', async () =
   assert.ok((await violations(vue('function f(){\n' + longBody + '}'))).includes('max-lines-per-function'))
   assert.ok((await violations('// comment\n'.repeat(501), 'src/sample.ts')).includes('max-lines'))
   assert.deepEqual(await violations('function transport() { fetch(url) }', 'src/api.ts'), [])
-  assert.ok((await violations('function other() { fetch(url) }', 'src/api.ts')).includes('quality/boundaries'))
+  for (const path of ['public/src/api.ts', 'src/vendor/src/api.ts']) {
+    assert.ok((await violations('function transport() { fetch(url) }', path)).includes('quality/boundaries'), path)
+  }
+  for (const code of [
+    'function other() { fetch(url) }',
+    'function other() { function transport() { fetch(url) } }',
+    'function transport() { const other = () => fetch(url) }',
+  ]) {
+    assert.ok((await violations(code, 'src/api.ts')).includes('quality/boundaries'), code)
+  }
 })
 
 test('comments and non-network constructors do not trip boundary checks', async () => {

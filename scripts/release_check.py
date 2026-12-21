@@ -3,6 +3,7 @@
 The caller owns plan verification, session creation, deployment and rollback.
 No deployment credentials, destinations or persistent session material here.
 """
+from collections import Counter
 from contextlib import ExitStack
 import hashlib
 from pathlib import Path
@@ -65,14 +66,18 @@ def public_checks(client, base, static):
     assert response.headers['x-content-type-options'] == 'nosniff'
     assert "frame-ancestors 'none'" in response.headers['content-security-policy']
     assert response.headers['referrer-policy'] == 'no-referrer'
+    anonymous = 0
     for suffix in ('dashboard', 'models', 'module?path=acceptance/', 'stock', 'goals', 'summary',
                    'workspace', 'task-data'):
         get('api/' + suffix, 401)
+        anonymous += 1
     assets = [p for p in (static / 'assets').rglob('*') if p.is_file()]
     assert len(assets) == 3
     for path in assets:
         remote = get('app/' + path.relative_to(static).as_posix())
         assert hashlib.sha256(remote.body()).digest() == hashlib.sha256(path.read_bytes()).digest()
+    assert anonymous == 8
+    return dict(assets=len(assets), anonymous=anonymous)
 
 
 def restricted_page(context, base, errors):
@@ -135,7 +140,9 @@ def navigation(page, base, width):
     default()
     cutoff = '2025-01-31'
     url = lambda value: base + 'app/stock/' + ('?cutoff=' + value if value else '')
+    completed = []
     for before, after in [('', cutoff), (cutoff, '')]:
+        direction = 'clear' if before else 'restore'
         page.goto(url(cutoff), wait_until='domcontentloaded')
         expect(date).to_have_value(cutoff)
         stock()
@@ -160,11 +167,13 @@ def navigation(page, base, width):
         expect(date).to_have_value(before)
         expect(quantity).to_have_value('37')
         expect(page.locator('dialog[open]')).to_have_count(0)
+        completed.append((width, direction, 'continue'))
         page.evaluate('history.back()')
         button('放弃修改').click()
         expect(page).to_have_url(url(after))
         expect(date).to_have_value(after)
         expect(page.locator('.stock-form,dialog[open]')).to_have_count(0)
+        completed.append((width, direction, 'discard'))
         page.go_forward()
         expect(page).to_have_url(url(before))
         expect(date).to_have_value(before)
@@ -173,6 +182,20 @@ def navigation(page, base, width):
         expect(page).to_have_url(url(after))
         expect(date).to_have_value(after)
         expect(page.locator('.stock-form,dialog[open]')).to_have_count(0)
+        completed.append((width, direction, 'clean'))
+    return completed
+
+
+def checked_history(pages, base, errors):
+    expected = Counter((width, direction, action) for width in (1440, 390, 320)
+                       for direction in ('clear', 'restore') for action in ('continue', 'discard', 'clean'))
+    completed = []
+    for width, page in pages.items():
+        paths = navigation(page, base, width)
+        assert paths and all(item[0] == width for item in paths) and not errors
+        completed.extend(paths)
+    assert Counter(completed) == expected, 'incomplete or duplicate navigation evidence'
+    return len(completed)
 
 
 def layouts(page, base):
@@ -198,6 +221,7 @@ def layouts(page, base):
             assert page.evaluate('document.documentElement.scrollWidth') <= size + 1
             count += 1
     assert count == 48
+    return count
 
 
 def verify_browser(browser, base, static, signin, emit):
@@ -208,7 +232,7 @@ def verify_browser(browser, base, static, signin, emit):
             or not base.endswith('/') or not (origin.scheme == 'https'
             or (origin.scheme == 'http' and origin.hostname == '127.0.0.1'))):
         raise ValueError('invalid browser verification context')
-    errors, pages = [], {}
+    errors, pages, counts = [], {}, {}
     expect.set_options(timeout=12000)
     with ExitStack() as stack:
         def startup():
@@ -216,7 +240,7 @@ def verify_browser(browser, base, static, signin, emit):
                 ctx = stack.enter_context(browser.new_context(viewport=dict(width=width, height=900),
                                           is_mobile=width < 768, has_touch=width < 768, service_workers='block'))
                 pages[width] = restricted_page(ctx, base, errors)
-            public_checks(pages[1440].context.request, base, Path(static))
+            counts.update(public_checks(pages[1440].context.request, base, Path(static)))
             session = signin()
             assert session['location'] == origin.path + 'app/'
             assert session['cookies']
@@ -225,14 +249,13 @@ def verify_browser(browser, base, static, signin, emit):
             assert not errors
 
         def business():
-            for width, page in pages.items():
-                navigation(page, base, width)
-                assert not errors
+            counts['history'] = checked_history(pages, base, errors)
 
         def layout():
-            layouts(pages[1440], base)
+            counts['layouts'] = layouts(pages[1440], base)
+            assert counts['layouts'] == 48
             assert not errors
 
         phases(startup, business, layout, emit)
     assert not errors
-    return dict(assets=3, anonymous=8, history=18, layouts=48, errors=0, writes=0)
+    return dict(**counts, errors=len(errors), writes=0)

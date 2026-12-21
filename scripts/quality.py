@@ -27,6 +27,7 @@ VARIANTS = {
     'authentication.check_access': ['1440', '768', '390', '320'],
     'recovery.stock': [f'{origin}-2026-12-{day}' for origin in ('overview', 'trades')
                        for day in (10, 15, 18)],
+    'stock_navigation.cash_detail': ['390', '320'],
     'mobile.toggle_completion': ['390', '320'],
 }
 
@@ -81,6 +82,10 @@ def matrix():
         rows.append(dict(id=key, pages=pages.split(), rules=rules.split(), tickets=issues.split(), cases=cases))
     if required - covered or len(rows) < 28:
         raise ValueError(f'Missing conditions or SRS pairs: {sorted(required - covered)}')
+    tickets = {ticket for row in rows for ticket in row['tickets']}
+    missing_tickets = {f'{i:02}' for i in range(1, 8)} - tickets
+    if missing_tickets:
+        raise ValueError(f'Unlinked tickets: {sorted(missing_tickets)}')
     linked = {case for row in rows for case in row['cases']}
     missing = {c for c in functions if not c.startswith('test_')} - linked
     if missing:
@@ -110,35 +115,51 @@ def main():
 
 
 
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError('duplicate evidence field')
+    return fields
+
+
 def rehearsal_result(text, timed_out=False):
     stages = ['startup', 'business', 'layout']
     result = dict(status='failed', stages=[])
     active = 'browser'
+    running = False
+    expected = dict(status='passed', scope='loopback', unchanged=True, assets=3, anonymous=8,
+                    history=18, layouts=48, errors=0, writes=0)
+    lines = text.splitlines()
     try:
-        for line in text.splitlines():
-            row = json.loads(line)
-            if row.get('stage') not in stages:
+        for index, line in enumerate(lines):
+            row = json.loads(line, object_pairs_hook=unique_fields)
+            if not isinstance(row, dict):
+                break
+            done = len(result['stages'])
+            if done == len(stages):
+                if (not timed_out and index == len(lines) - 1 and row == expected
+                        and all(type(row[k]) is type(v) for k, v in expected.items())):
+                    result.update(expected)
+                break
+            if row.get('stage') != stages[done]:
+                break
+            active = stages[done]
+            if row == dict(stage=active, status='running') and not running:
+                running = True
                 continue
-            active = row['stage']
-            if row.get('status') == 'running':
-                continue
-            if row.get('status') != 'passed':
+            if not running or type(row.get('elapsed_ms')) is not int or row['elapsed_ms'] < 0:
+                break
+            if row.get('status') == 'failed':
                 reason = row.get('reason')
-                result.update(failed_stage=row['stage'], reason=reason if reason in
-                              ('mismatch', 'timeout', 'execution') else 'unknown')
-                if type(row.get('elapsed_ms')) is int:
-                    result['elapsed_ms'] = row['elapsed_ms']
-                result['retry'] = ('confirm_rollback_and_review' if reason == 'timeout'
-                                   else 'resolve_and_reapprove')
-                return result
-            if type(row.get('elapsed_ms')) is not int or row['elapsed_ms'] < 0:
-                return result
-            result['stages'].append(dict(stage=row['stage'], elapsed_ms=row['elapsed_ms']))
-        expected = dict(status='passed', scope='loopback', unchanged=True, assets=3, anonymous=8,
-                        history=18, layouts=48, errors=0, writes=0)
-        if [s['stage'] for s in result['stages']] == stages and row == expected and not timed_out:
-            result.update(expected)
-    except (ValueError, AttributeError):
+                result.update(failed_stage=active, elapsed_ms=row['elapsed_ms'],
+                              reason=reason if reason in ('mismatch', 'timeout', 'execution') else 'unknown',
+                              retry='confirm_rollback_and_review' if reason == 'timeout' else 'resolve_and_reapprove')
+                break
+            if row.get('status') != 'passed' or set(row) != {'stage', 'status', 'elapsed_ms'}:
+                break
+            result['stages'].append(dict(stage=active, elapsed_ms=row['elapsed_ms']))
+            running = False
+    except ValueError:
         pass
     if timed_out:
         result.update(failed_stage=active, reason='timeout', retry='confirm_rollback_and_review',

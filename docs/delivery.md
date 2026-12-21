@@ -43,6 +43,8 @@ python -B scripts/privacy_summary.py SCAN POLICY history COMMIT --exclude BASE
 
 统一入口内置回环演练。单独执行时将 PYTHONPATH 设为项目根，运行 `python -B test/browser/rehearse.py`。演练仅使用临时服务，不能出具生产通过结论。
 
+每阶段先输出 running 再输出带非负整数耗时的 passed，依次为 startup、business、layout，末行只能有一份成功汇总。失败、重复、乱序、未知或不完整事件均不通过。历史记录检查按 1440、390、320 三档宽度，清空与恢复截止日两个方向，继续填写、放弃修改和未修改返回三种操作逐条完成断言后计数。18 个组合各须出现一次。
+
 |阶段|检查及证据|失败后处理|
 |---|---|---|
 |startup|登录 HTML、响应头、8 个匿名拒绝、3 个资源摘要、三种宽度登录页和登录接口|先查版本、服务、网络和授权，禁止反复登录|

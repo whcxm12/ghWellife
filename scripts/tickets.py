@@ -5,15 +5,33 @@ import re
 import tempfile
 
 
+LINK = re.compile(r'(?<!!)\[([^\[\]\r\n]+)\]\(([^\s()]+)\)')
+TASK = re.compile(r'^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[([xX]|[ \t]+)\]([^\r\n]*)', re.M)
+
+
+DECISION = re.compile(
+    r'^(?:\d{4}-\d{2}-\d{2}\s*·\s*)?(?:用户已确认|用户确认|用户同意|已批准|验收通过)(?:[，,。]|$)'
+)
+
+
+def check_confirmation(confirmation):
+    links = LINK.findall(confirmation)
+    decision = LINK.sub('', confirmation).strip()
+    if (len(confirmation.splitlines()) != 1 or not links
+            or any(not label.strip() or target in ('.', '..', '#', '<>') for label, target in links)
+            or any(mark in decision for mark in '[]?？')
+            or not DECISION.match(decision)):
+        raise ValueError('record a decision and an evidence link')
+
+
 def complete(text, confirmation):
     statuses = re.findall(r'^Status:.*$', text, re.M)
     if statuses != ['Status: ready-for-human'] or '## Comments' not in text:
         raise ValueError('expected a single human review state and discussion')
     body = text.split('## Comments', 1)[0]
-    if not re.fullmatch(r'[^\r\n]*\[[^]\r\n]+\]\([^\s)]+\)[^\r\n]*', confirmation.strip()):
-        raise ValueError('record the confirmation and evidence')
-    checked = re.findall(r'^- \[x\] (.+)$', body, re.M)
-    if (re.search(r'^\s*[-*] \[ \]', text, re.M)
+    check_confirmation(confirmation)
+    checked = [label.strip() for mark, label in TASK.findall(body) if mark.lower() == 'x']
+    if (any(not mark.strip() for mark, _ in TASK.findall(text))
             or not any(c.startswith('敏感信息脱敏检查') for c in checked)
             or not any(c.strip() and not c.startswith('敏感信息脱敏检查') for c in checked)):
         raise ValueError('incomplete acceptance')

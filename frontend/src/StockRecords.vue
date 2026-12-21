@@ -1,13 +1,36 @@
 <script setup lang="ts">
 // 成交列表和选中记录。窄屏下也处理从资金明细直接进入的选择。
-import {ref,watch} from 'vue'
+import {onBeforeUnmount,ref,watch} from 'vue'
 import {kinds,type RecordItem} from './stock-types'
 const props=defineProps<{title:string;records:RecordItem[];selected?:RecordItem;selectedId?:number}>()
 const emit=defineEmits<{select:[id:number];correct:[id:number]}>()
 const detail=ref<HTMLElement>()
-function focusDetail(){
- if(matchMedia('(max-width:700px)').matches)detail.value?.focus()
+let pending:AbortController|undefined
+function stopPositioning(){
+ pending?.abort()
+ pending=undefined
 }
+function positionDetail(){
+ const target=detail.value
+ if(!pending || !target?.matches(':focus'))return
+ target.scrollIntoView({block:'start',behavior:'instant'})
+ if(props.records.length)stopPositioning()
+}
+function focusDetail(){
+ stopPositioning()
+ const target=detail.value
+ if(!target || !matchMedia('(max-width:700px)').matches)return
+ target.focus({preventScroll:true})
+ pending=new AbortController()
+ const {signal}=pending
+ for(const event of ['wheel','touchstart','keydown','pointerdown','blur']){
+  window.addEventListener(event,stopPositioning,{once:true,passive:true,signal})
+ }
+ // 先等路由滚动结束。异步列表插入后，只有用户未操作时才再次定位。
+ requestAnimationFrame(()=>{if(!signal.aborted)positionDetail()})
+}
+watch(()=>props.records.length,positionDetail,{flush:'post'})
+onBeforeUnmount(stopPositioning)
 function select(id:number){
  if(props.selected?.id===id)focusDetail()
  emit('select',id)

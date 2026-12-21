@@ -9,6 +9,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def without_ticket(source, ticket):
+    rows = []
+    for line in source.splitlines():
+        if line.startswith('|AC-'):
+            fields = line.split('|')
+            remaining = [item for item in fields[4].split() if item != ticket]
+            fields[4] = ' '.join(remaining) or ('02' if ticket == '01' else '01')
+            line = '|'.join(fields)
+        rows.append(line)
+    return '\n'.join(rows)
+
+
 class QualityChecks(unittest.TestCase):
     def test_matrix_rejects_incomplete_or_stale_links(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -18,6 +30,7 @@ class QualityChecks(unittest.TestCase):
             matrix = root / 'docs/quality-matrix.md'
             source = matrix.read_text(encoding='utf8')
             for valid, text in [
+                *((False, without_ticket(source, f'{number:02}')) for number in range(1, 8)),
                 (True, source), (False, source + '\n' + source),
                 (False, source.replace('recovery.summary', 'recovery.not_a_test')),
                 (False, source.replace('P14', 'P01')),

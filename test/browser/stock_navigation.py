@@ -3,6 +3,7 @@
 import re
 from urllib.parse import parse_qs, urlsplit
 
+from browser_fixture import signed_in
 from outcome import verified
 from playwright.sync_api import expect
 
@@ -173,5 +174,56 @@ def check_navigation(stock):
     check_cutoff_history(stock)
 
 
+def check_visible_detail(page, number, count):
+    expect(page.locator('.stock-record')).to_have_count(count)
+    detail = page.locator('.stock-selected')
+    heading = detail.locator('h2')
+    expect(heading).to_contain_text(f'#{number} 买入')
+    expect(detail).to_be_focused()
+    page.evaluate('document.fonts.ready')
+    page.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
+    expect(heading).to_be_in_viewport(ratio=1)
+    top = page.locator('.topbar').bounding_box()
+    assert heading.bounding_box()['y'] >= top['y'] + top['height']
+
+
+@verified
+def cash_detail(width):
+    with signed_in(mobile=True, with_trade=True) as (page, base, handler):
+        page.set_viewport_size(dict(width=width, height=844 if width == 390 else 900))
+        date = page.locator('#valuation-date')
+        for count in (1, 8):
+            if count > 1:
+                for day in range(11, 18):
+                    handler.stock_module.ledger.add_buy(
+                        exchange='SH', code='600001', name='样例', quantity=10, price='10', fee='0',
+                        reason='样例', occurred_at=f'2026-05-{day}T10:20:00', actor='fixture')
+                page.goto(base + 'app/stock/')
+                date.fill('2026-05-31')
+                page.get_by_role('link', name=re.compile('可用资金')).tap()
+                expect(page.locator('main')).to_contain_text('截至 2026-05-31')
+            else:
+                page.get_by_role('link', name='查看资金明细').tap()
+            rows = page.locator('.cash-row')
+            expect(rows).to_have_count(count + 1)
+            row = rows.nth(count - 1)
+            expect(row).to_contain_text('买入 #2')
+            row.evaluate("el => el.scrollIntoView({block:'center'})")
+            origin, position = page.url, page.evaluate('scrollY')
+            assert 'tab=cash' in origin and (count == 1 or position > 0)
+            row.tap()
+            check_visible_detail(page, 2, count)
+            page.locator('.stock-record[aria-pressed="true"]').tap()
+            check_visible_detail(page, 2, count)
+            page.go_back()
+            expect(page).to_have_url(origin)
+            expect(rows).to_have_count(count + 1)
+            if count > 1:
+                expect(page.locator('main')).to_contain_text('截至 2026-05-31')
+            page.wait_for_function('y => Math.abs(scrollY - y) <= 1', arg=position)
+
+
 if __name__ == '__main__':
+    for size in (390, 320):
+        cash_detail(size)
     run_stock_scenarios((1440, 390, 320), check_navigation)
