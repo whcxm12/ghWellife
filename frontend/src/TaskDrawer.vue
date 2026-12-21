@@ -1,10 +1,14 @@
 <script setup lang="ts">
 // 任务编辑和退回共用父工作区的实际读取结果。
+import TaskChangeDetails from './TaskChangeDetails.vue'
+import {compare,editFields,fields,fieldLabels,operations,type Field} from './task-edit'
 import UndoButton from './UndoButton.vue'
 import {ref,watch,nextTick,computed} from 'vue'
+import {useRoute} from 'vue-router'
 import {request,RequestError} from './api'
 import {basePath} from './main'
 import {type Task,type Project,statusLabel} from './tasks'
+const route=useRoute()
 const props=defineProps<{task:Task|null;projects:Project[];csrf:string;loading:boolean;loadError:string}>()
 const emit=defineEmits<{close:[];saved:[message:string];refresh:[];denied:[message:string]}>()
 const editing=ref(false),busy=ref(false),error=ref(''),saved=ref('')
@@ -12,7 +16,7 @@ const stale=computed(()=>props.loading||!!props.loadError)
 const titleInput=ref<{focus:()=>void}>(),editButton=ref<{$el:HTMLButtonElement}>()
 type AuditEvent={id:string;at:string;operation:string;actor:string;platform:string;changed_fields:string[];undo_of:string|null}
 const events=ref<AuditEvent[]>([]),auditBusy=ref(false),auditError=ref('')
-const fieldLabels:Record<string,string>={title:'任务名称',description:'任务说明',project_id:'所属项目',planned_date:'计划执行日',due_at:'到期时间'}
+const labels:Record<string,string>={...fieldLabels,status:'执行状态',completed_at:'完成时间',next_action:'下一步',priority_override:'手动象限'}
 const platformLabels:Record<string,string>={web:'网页端',feishu:'飞书聊天',system:'系统自动处理'}
 function failure(e:unknown){
  if(e instanceof RequestError&&e.accessDenied)emit('denied',e.message)
@@ -21,13 +25,23 @@ function failure(e:unknown){
 
 // 只接收当前详情的最新日志，避免较早的请求覆盖退回结果。
 let auditVersion=0
+const pendingUndo=ref('')
 async function loadAudit(){
  if(!props.task||stale.value)return
  const version=++auditVersion
  auditBusy.value=true;auditError.value=''
  try{
   const result=await request<{events:AuditEvent[]}>(basePath,'tasks/audit?task_id='+props.task.id)
-  if(version===auditVersion)events.value=result.events
+  if(version!==auditVersion)return
+  events.value=result.events
+  if(pendingUndo.value){
+   const confirmed=events.value.some(item=>item.undo_of===pendingUndo.value)
+   pendingUndo.value=''
+   if(confirmed){
+    saved.value='已核实退回'
+    emit('saved',saved.value)
+   }else error.value='未查到本次退回记录，请核对任务与日志。'
+  }
  }catch(e){
   if(version===auditVersion){events.value=[];auditError.value=failure(e)}
  }finally{if(version===auditVersion)auditBusy.value=false}
@@ -37,31 +51,76 @@ watch([()=>props.task,stale],()=>{
  if(props.task&&!stale.value)void loadAudit()
 },{immediate:true})
 const form=ref({title:'',description:'',project_id:null as number|null,planned_date:'',due_at:''})
-watch(()=>props.task?.id,()=>{editing.value=false;error.value='';saved.value=''})
+const original=ref<Task|null>(null),latest=ref<Task|null>(null)
+const verifying=ref(false),choices=ref<Partial<Record<Field,string>>>({})
+const differences=computed(()=>original.value&&latest.value?compare(original.value,latest.value,form.value):[])
+const unresolved=computed(()=>differences.value.some(row=>row.overlap&&!choices.value[row.key]))
+function resetReview(){
+ latest.value=null;verifying.value=false;choices.value={}
+}
+watch(()=>props.task?.id,()=>{pendingUndo.value='';editing.value=false;error.value='';saved.value='';resetReview()})
+function resolve(){
+ if(!latest.value||unresolved.value)return
+ const next=editFields(latest.value)
+ for(const row of differences.value){
+  if(row.before!==row.draft&&choices.value[row.key]!=='latest')Object.assign(next,{[row.key]:row.draft})
+ }
+ form.value=next
+ original.value=latest.value
+ resetReview();error.value=''
+ nextTick(()=>titleInput.value?.focus())
+}
+async function verify(){
+ const base=original.value
+ if(!base||!editing.value)return
+ verifying.value=true;busy.value=true
+ try{
+  const {task}=await request<{task:Task}>(basePath,'tasks/current?task_id='+base.id)
+  if(props.task?.id!==base.id)return
+  verifying.value=false
+  const current=editFields(task)
+  if(fields.every(key=>current[key]===(key==='title'?form.value.title.trim():form.value[key]))){
+   editing.value=false;error.value='';saved.value='已核实，当前内容与输入一致'
+   emit('saved',saved.value)
+  }else if(task.version===base.version){
+   error.value='已核实，服务端仍为编辑前的版本。输入已保留，可重新保存。'
+  }else{
+   latest.value=task
+   error.value='内容已更新，请核对差异后重新编辑。'
+  }
+ }catch(e){
+  if(props.task?.id===base.id)error.value='暂无法核实保存结果，已保留输入。'+failure(e)
+ }finally{busy.value=false}
+}
 function edit(){
  const task=props.task
  if(!task||busy.value||stale.value)return
- form.value={title:task.title,description:task.description,project_id:task.project_id,
-  planned_date:task.planned_date||'',due_at:(task.due_at||'').slice(0,16)}
+ resetReview();original.value=task;form.value=editFields(task)
  editing.value=true;error.value='';saved.value=''
  nextTick(()=>titleInput.value?.focus())
 }
 function cancel(){
- editing.value=false;error.value=''
+ resetReview();editing.value=false;error.value=''
  nextTick(()=>editButton.value?.$el.focus())
 }
 async function write(event?:AuditEvent){
  const task=props.task
- if(!task||busy.value||stale.value)return
+ if(!task||busy.value||stale.value||latest.value||verifying.value)return
  busy.value=true;error.value='';saved.value=''
  try{
   if(event)await request(basePath,'tasks/undo',{event_id:event.id,csrf_token:props.csrf})
-  else await request(basePath,'tasks/edit',{id:task.id,version:task.version,...form.value,csrf_token:props.csrf})
+  else await request(basePath,'tasks/edit',{id:task.id,version:original.value?.version,...form.value,csrf_token:props.csrf})
   const message=event?'已退回':'已保存'
   if(props.task?.id===task.id){editing.value=false;saved.value=message}
   emit('saved',message)
  }catch(e){
-  if(props.task?.id===task.id)error.value=failure(e)
+  if(props.task?.id!==task.id)return
+  const uncertain=!(e instanceof RequestError)||e.status>=500
+  if(!event&&(uncertain||e.status===409))await verify()
+  else if(event&&uncertain){
+   pendingUndo.value=event.id
+   await loadAudit()
+  }else error.value=event&&e instanceof RequestError&&e.status===409?'后续记录已变化，无法直接撤回。':failure(e)
  }finally{busy.value=false}
 }
 </script>
@@ -79,26 +138,49 @@ async function write(event?:AuditEvent){
   <template v-else>
   <a-alert v-if="saved" type="success" role="status">{{saved}}，列表已更新。</a-alert>
   <a-alert v-if="error" type="error" role="alert">{{error}}</a-alert>
+  <a-button v-if="verifying" :loading="busy" @click="verify">重新核实结果</a-button>
+  <section v-if="latest" class="task-difference">
+   <h3>核对任务 #{{task.id}} 的改动</h3>
+   <p v-if="!differences.some(d=>d.before!==d.after)">状态、关联规则或其他信息发生变化，当前状态为{{statusLabel[latest.status]}}。</p>
+   <article v-for="row in differences" :key="row.key">
+    <strong>{{fieldLabels[row.key]}}</strong>
+    <div>原值 · {{row.before||'未设置'}}</div>
+    <div>最新值 · {{row.after||'未设置'}}</div>
+    <div>我的输入 · {{row.draft||'未设置'}}</div>
+    <label v-if="row.overlap">双方均已更改
+     <select v-model="choices[row.key]">
+      <option :value="undefined" disabled>请选择</option>
+      <option value="latest">采用最新值</option><option value="mine">采用我的输入</option>
+     </select>
+    </label>
+   </article>
+   <a-button :disabled="unresolved" @click="resolve">保留我的改动，载入最新版本</a-button>
+   <a-button @click="cancel();emit('refresh')">放弃输入并刷新</a-button>
+  </section>
   <form v-if="editing" class="task-edit" @submit.prevent="write()">
+   <fieldset class="task-edit" :disabled="!!latest||verifying||busy">
    <label for="edit-title">任务名称</label><a-input ref="titleInput" v-model="form.title" :input-attrs="{id:'edit-title',required:true}" :disabled="busy"/>
    <label for="edit-description">任务说明</label><textarea id="edit-description" v-model="form.description" :disabled="busy" rows="5"></textarea><small class="muted">可选，最多 10000 字，保留换行。</small>
    <label for="edit-project">所属项目</label><select id="edit-project" v-model="form.project_id" :disabled="busy"><option :value="null">未关联项目</option><option v-for="project in projects" :value="project.id" :key="project.id">{{project.title}}{{project.status==='completed'?'（已完成）':''}}</option></select>
    <label for="edit-planned">计划执行日</label><input id="edit-planned" type="date" v-model="form.planned_date" :disabled="busy"/>
    <label for="edit-due">到期时间（北京时间）</label><input id="edit-due" type="datetime-local" v-model="form.due_at" :disabled="busy"/>
-   <div class="drawer-actions"><a-button html-type="submit" type="primary" :loading="busy">保存任务</a-button><a-button :disabled="busy" @click="cancel">取消编辑</a-button></div>
-   <a-button v-if="error.includes('已变更')||error.includes('不存在')" :disabled="busy" @click="cancel();emit('refresh')">放弃输入并刷新</a-button>
+   <div class="drawer-actions"><a-button html-type="submit" type="primary" :disabled="!!latest||verifying" :loading="busy">保存任务</a-button><a-button :disabled="busy" @click="cancel">取消编辑</a-button></div>
+   </fieldset>
+   <a-button v-if="error.includes('不存在')" :disabled="busy" @click="cancel();emit('refresh')">放弃输入并刷新</a-button>
   </form>
-  <div v-else class="task-details"><div class="drawer-actions"><a-button ref="editButton" id="edit-task-button" type="primary" @click="edit">编辑任务</a-button><router-link :to="'/tasks/'+task.id+'/'" custom v-slot="{href,navigate}"><a-button :href="href" @click="navigate($event);emit('close')">更多任务操作</a-button></router-link></div><h2>{{task.title}}</h2><dl><dt>任务说明</dt><dd class="plain-text">{{task.description||'暂无说明'}}</dd><dt>执行状态</dt><dd>{{statusLabel[task.status]||task.status}}</dd><dt>所属项目</dt><dd>{{projects.find(p=>p.id===task?.project_id)?.title||'未关联项目'}}</dd><dt>计划执行日</dt><dd>{{task.planned_date||'未安排'}}</dd><dt>到期时间（北京时间）</dt><dd>{{task.due_at?.replace('T',' ')||'未设置'}}</dd><dt>价值依据</dt><dd class="plain-text">{{task.value_basis||'未填写'}}</dd><dt>即时响应</dt><dd>{{task.immediate_response?'需要':'不需要'}}</dd><dt>下一步</dt><dd class="plain-text">{{task.next_action||'未填写'}}</dd><template v-if="task.maintenance"><dt>维护规则</dt><dd>{{task.maintenance.title}}<span v-if="task.maintenance.frequency==='completion_based'"> · 完成后 {{task.maintenance.interval_days}} 天</span></dd></template></dl><p class="muted">通过更多任务操作调整执行状态、价值依据、即时响应、下一步和象限。</p></div>
+  <div v-else class="task-details"><div class="drawer-actions"><a-button ref="editButton" id="edit-task-button" :disabled="!!pendingUndo" type="primary" @click="edit">编辑任务</a-button><router-link :to="{path:'/tasks/'+task.id+'/',query:route.path==='/tasks/'?{...route.query,from:'tasks'}:{}}" custom v-slot="{href,navigate}"><a-button :href="href" @click="navigate($event);emit('close')">更多任务操作</a-button></router-link></div><h2>{{task.title}}</h2><dl><dt>任务说明</dt><dd class="plain-text">{{task.description||'暂无说明'}}</dd><dt>执行状态</dt><dd>{{statusLabel[task.status]||task.status}}</dd><dt>所属项目</dt><dd>{{projects.find(p=>p.id===task?.project_id)?.title||'未关联项目'}}</dd><dt>计划执行日</dt><dd>{{task.planned_date||'未安排'}}</dd><dt>到期时间（北京时间）</dt><dd>{{task.due_at?.replace('T',' ')||'未设置'}}</dd><dt>价值依据</dt><dd class="plain-text">{{task.value_basis||'未填写'}}</dd><dt>即时响应</dt><dd>{{task.immediate_response?'需要':'不需要'}}</dd><dt>下一步</dt><dd class="plain-text">{{task.next_action||'未填写'}}</dd><template v-if="task.maintenance"><dt>维护规则</dt><dd>{{task.maintenance.title}}<span v-if="task.maintenance.frequency==='completion_based'"> · 完成后 {{task.maintenance.interval_days}} 天</span></dd></template></dl><p class="muted">通过更多任务操作调整执行状态、价值依据、即时响应、下一步和象限。</p></div>
   <section v-if="!editing" aria-label="操作日志">
-   <h3>操作日志</h3><p class="muted">仅记录修改字段，不显示字段值。退回会检查后续修改，成功后保留新日志。</p>
+   <h3>操作日志</h3><p class="muted">可展开核对编辑前后值。退回会检查后续修改，成功后保留新日志。</p>
    <a-alert v-if="auditError" type="error" role="alert">{{auditError}}</a-alert>
+   <p v-if="pendingUndo" role="status">退回结果待核实，请刷新日志。</p>
    <a-button :loading="auditBusy" :disabled="busy" @click="loadAudit">刷新日志</a-button>
    <p v-if="!auditBusy&&!auditError&&!events.length">暂无编辑日志。</p>
    <ol class="audit-events"><li v-for="event in [...events].reverse()" :key="event.id">
-    <p>{{new Date(event.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}}（北京时间） · {{event.operation==='undo'?'退回':'编辑'}} · {{platformLabels[event.platform]||event.platform}} · {{event.actor==='owner'?'本人':event.actor}}</p>
-    <p>任务 #{{task.id}} · {{event.changed_fields.map(field=>fieldLabels[field]||field).join('、')}}</p>
-    <UndoButton v-if="event.operation==='edit'" :busy="busy||auditBusy" :undone="events.some(item=>item.undo_of===event.id)"
-      :impact="'将恢复任务「'+task.title+'」此次编辑前的'+event.changed_fields.map(k=>fieldLabels[k]||'其他字段').join('、')+'。'" @confirm="write(event)"/>
+    <p>{{new Date(event.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}}（北京时间） · {{operations[event.operation]||'更新任务'}} · {{platformLabels[event.platform]||event.platform}} · {{event.actor==='owner'?'本人':event.actor}}</p>
+    <p>任务 #{{task.id}} · {{event.changed_fields.map(field=>labels[field]||'其他信息').join('、')}}</p>
+    <TaskChangeDetails v-if="event.operation==='edit'||event.operation==='undo'" :task-id="task.id" :event-id="event.id" @denied="emit('denied',$event)"/>
+    <UndoButton v-if="event.operation==='edit'" :busy="busy||auditBusy||!!pendingUndo" :undone="events.some(item=>item.undo_of===event.id)"
+      :impact="'将恢复任务「'+task.title+'」此次编辑前的'+event.changed_fields.map(k=>labels[k]||'其他字段').join('、')+'。'" @confirm="write(event)"/>
    </li></ol>
   </section>
   </template>
@@ -107,5 +189,9 @@ async function write(event?:AuditEvent){
 </template>
 
 <style scoped>
+fieldset.task-edit{border:0;padding:0;margin:0;min-width:0}
+.task-difference{overflow-wrap:anywhere;line-height:1.65}
+.task-difference article{white-space:pre-wrap;padding:12px 0}
+.task-difference button{max-width:100%;height:auto;min-height:40px;white-space:normal;margin:4px 0}
 .audit-events{padding-left:1.3rem;overflow-wrap:anywhere}.audit-events li{margin-block:1rem}
 </style>

@@ -1,6 +1,6 @@
 # MyWellife 前端需求与验收追踪矩阵
 
-以[页面 SRS](01-需求与规划/MyWellife前端优化-SRS需求规格说明书-V1.0.md) §3.3–3.5、§4–5 和 §8.3 为准。P 为页面，R 为验收规则，工单号对应原 A 方案的 01 导航、02 工作台、03 任务、04 目标总结、05 股票、06 设置和 07 全站复验。一个条件可覆盖多个页面。用例列用空格分隔，全部成功才满足本行。机器检查矩阵时按连续编号读取，追加新条件沿用格式。
+以[页面 SRS](01-需求与规划/MyWellife前端优化-SRS需求规格说明书-V1.0.md) §3.3–3.5、§4–5 和 §8.3 为准。P 为页面，R 为验收规则，工单号对应原 A 方案的 01 导航、02 工作台、03 任务、04 目标总结、05 股票、06 设置和 07 全站复验。TM 前缀单列任务管理升级工单。一个条件可覆盖多个页面。用例列用空格分隔，全部成功才满足本行。机器检查矩阵时按连续编号读取，追加新条件沿用格式。
 
 |条件|页面|规则|工单|操作与可观察结果|用例|
 |---|---|---|---|---|---|
@@ -8,8 +8,8 @@
 |AC-02|P01 P02 P03|R1|01 02|旧书签登录后到今日计划，导航展开时定位当前项，Esc 关闭后焦点返回|workbench.check_login_and_plan workbench.check_dashboard|
 |AC-03|P02 P03|R2|02|完成重点任务后核对完成数与重点摘要，刷新、撤销并复核，移出和加入更新集合|workbench.check_dashboard workbench.check_login_and_plan|
 |AC-04|P03|R2|02|取消维护完成确认不改变任务，计划刷新失败可重读|workbench.check_login_and_plan|
-|AC-05|P02 P03 P04|R2 R3|02 03|触控完成及撤销，长中文内容和清空可选日期后的状态可重读|mobile.toggle_completion mobile.clear_dates|
-|AC-06|P04|R3|03|想法保存成功、读取失败后重试只保留一条，提交中重复触发也只写一次|recovery.idea network_failures.double_submit|
+|AC-05|P02 P03 P04.1|R2 R3|02 03|触控完成及撤销，长中文内容和清空可选日期后的状态可重读|mobile.toggle_completion mobile.clear_dates|
+|AC-06|P04.3|R3|03|想法保存成功、读取失败后重试只保留一条，提交中重复触发也只写一次|recovery.idea network_failures.double_submit|
 |AC-07|P05|R3|04|周月目标关联可查询，目标保存后重读失败仍可恢复|test_feishu_goals.test_web_logs_undo_and_monthly_links_share_public_projection workbench.check_read_recovery|
 |AC-08|P06|R3|04|切日失败时禁止错日保存，恢复草稿并重读两天正文|recovery.summary workbench.check_failed_reads|
 |AC-09|P06|R3|04|定时执行、延迟返回及重启后仍以人工总结为准|test_business_boundaries.test_manual_summary_survives_job_delayed_result_and_restart|
@@ -17,7 +17,7 @@
 |AC-11|P07|R4|06|取消退回保留变更，确认后恢复，冲突返回 409，模型密钥不被回退|workbench.check_model_changes test_feishu_models.test_public_edit_audit_and_restart_undo_preserve_credential|
 |AC-12|P05 P06|R4|04 06|目标和总结退回后重启保留结果，存在后续依赖时拒绝|test_feishu_goals.test_progress_and_summary_undo_survive_restart_and_reject_dependencies|
 |AC-13|P06 P08|R1|04 05|已有数据时模拟拒绝访问，隐藏旧正文或金额，禁止继续操作|recovery.denied_summary recovery.denied_stock|
-|AC-14|P04 P06|R1 R3|03 04|防伪校验失败后保留当前表单输入，禁止误报已保存|permissions.summary_csrf permissions.task_csrf permissions.idea_csrf|
+|AC-14|P04.1 P04.3 P06|R1 R3|03 04|防伪校验失败后保留当前表单输入，禁止误报已保存|permissions.summary_csrf permissions.task_csrf permissions.idea_csrf|
 |AC-15|P10 P13|R1|05|拒绝后隐藏历史详情和选中记录，迟到的拒绝不覆盖新响应，跨页拒绝不丢导入草稿|permissions.denied_history permissions.denied_trades permissions.late_denial permissions.import_draft|
 |AC-16|P08 P10|R5|05|两入口补录早于、等于、晚于估值日的成交，保留原截止日或切日提示|recovery.stock|
 |AC-17|P08 P09 P10|R5|05|核对持仓、自选与个股下钻，历史切换、草稿返回与放弃路径|stock_flow.check_positions_and_watchlist stock_navigation.check_cutoff_history stock_navigation.check_bookmark_returns|
@@ -29,9 +29,14 @@
 |AC-23|P13|R6|05|回执仅重读，成交、资金、权益独立分组并可下钻，其他刷新失败不串页|stock_flow.check_import_and_receipt stock_navigation.check_receipt_links receipt.check_receipt_and_audit|
 |AC-24|P07 P13|R4 R6|05 06|失败操作有中文说明，新审计和公开结果不含临时预览编号，旧记录展示脱敏|receipt.check_receipt_and_audit test_stock_import.test_legacy_import_identifiers_never_reappear_in_history_or_reports test_business_boundaries.test_only_confirmed_historical_reason_can_be_omitted|
 |AC-25|P10 P13|R6|05|更正可追溯，冲突被拒且原有结果保留|stock_flow.check_trade_drafts_and_correction test_stock_history.test_funding_distribution_repo_and_bar_history_conflicts|
-|AC-26|P01 P04 P05|R1 R3|01 03 04|未知页面显示 404，栏目搜索可重置，登记入口由书签恢复|workbench.check_read_recovery workbench.check_workspaces|
-|AC-27|P04|R3|03|读取超时或 500 后只读重试恢复任务列表|network_failures.read_retry|
+|AC-26|P01 P04.1 P05|R1 R3|01 03 04|未知页面显示 404，栏目搜索可重置，登记入口由书签恢复|workbench.check_read_recovery workbench.check_workspaces|
+|AC-27|P04.1|R3|03|读取超时或 500 后只读重试恢复任务列表|network_failures.read_retry|
 |AC-28|P01 P14|R1|07|12 个工作区四档宽度无整页横向溢出，登录与登记模块另查|workbench.check_responsive authentication.check_access|
+|AC-29|P03|R2 R3|TM01|按原集合回读历史，未知值与当前信息分开，读失败可重试|plan_history.check_plan_history test_task_upgrade.test_history_retains_missing_and_deleted_without_substituting_current test_task_upgrade.test_history_uses_beijing_cutoff_and_only_dated_evidence test_task_upgrade.test_reopen_cannot_invent_old_plan_status|
+|AC-30|P04.1 P04.2 P04.3 P04.4 P04.5 P04.6|R2 R3 R7|TM01|旧任务及归属、想法、维护规则、回收站、计划与紧急性设置能从工作区服务回读，编号不复用|plan_history.check_legacy_details test_task_upgrade.test_missing_references_are_never_reused_by_new_entities|
+|AC-31|P05 P06|R3|TM01|升级重跑保留目标原关联、进度与总结原文，中断后能重新打开原件|plan_history.check_legacy_details test_task_upgrade.test_upgrade_twice_preserves_identity_and_progress test_task_upgrade.test_interrupted_upgrade_reopens_original_and_retries test_task_upgrade.test_non_object_source_must_not_become_empty_workbench|
+|AC-32|P04.1 P07|R3 R4|TM02|双窗口冲突保留输入，丢失回执后核实结果，编辑前后值限本人按事件查阅，撤回受后续状态保护|task_conflict.check_edit_conflict task_conflict.check_same_field_and_session test_task_audit.test_authenticated_web_edit_log_and_csrf_undo test_task_audit.test_edit_and_undo_survive_restart_without_values_in_log test_task_audit.test_later_status_changes_and_aba_prevent_undo test_task_audit.test_project_changes_block_undo_of_transfer recovery.task permissions.task_csrf|
+|AC-33|P01 P03 P04.1 P04.2 P04.3 P04.4 P04.5 P04.6 P05 P06|R1 R7|TM05|桌面手机同序九栏目，旧书签直接恢复，已入计划逾期任务可查，筛选与详情往返，区分删除、无权和不存在|task_navigation.check_columns task_navigation.check_bookmarks task_navigation.check_unknown_result network_failures.read_retry|
 
 ## 使用边界
 

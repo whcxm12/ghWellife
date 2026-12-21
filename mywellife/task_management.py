@@ -3,12 +3,14 @@ from contextlib import contextmanager
 from .audit import make_event
 from .goal_audit import audited, undo_goal_edit
 from .task_audit import journal
+from .plan_history import plan_history
 from .model_audit import audited_model, undo_model_edit
 from calendar import monthrange
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 import json
 import hashlib
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 import threading
 from urllib.parse import urlsplit
@@ -22,6 +24,30 @@ QUADRANT_LABELS = {
     "not_important_urgent": "不重要但紧急（第三象限）",
     "not_important_not_urgent": "不重要也不紧急（第四象限）",
 }
+
+
+def _reserve_existing_ids(data):
+    """Never reuse an identity still referenced by a plan, goal or journal."""
+    def reserve(kind, ident):
+        counter = f"next_{kind}_id"
+        if counter in data and type(ident) is int:
+            data[counter] = max(data[counter], ident + 1)
+
+    for kind in ("idea", "task", "goal", "project", "maintenance_rule", "ai_model"):
+        for item in data[kind + "s"]:
+            reserve(kind, item["id"])
+            reserve("idea", item.get("source_idea_id"))
+            reserve("project", item.get("project_id"))
+            reserve("project", item.get("parent_project_id"))
+            reserve("maintenance_rule", item.get("maintenance_rule_id"))
+            reserve("goal", item.get("monthly_goal_id"))
+    for record in (*data["daily_plans"].values(), *data["goals"]):
+        for field, values in record.items():
+            if field.endswith("task_ids"):
+                for ident in values:
+                    reserve("task", ident)
+    for event in data.get("audit_events", ()):
+        reserve(event.get("object_type"), event.get("object_id"))
 
 
 class StaleTaskError(ValueError):
@@ -61,27 +87,14 @@ class TaskManagement:
             "urgency_threshold_hours": 48,
         }
         if self.data_file.exists():
-            self.data = json.loads(self.data_file.read_text(encoding="utf-8"))
-            self.data.setdefault("tasks", [])
-            self.data.setdefault("next_task_id", 1)
-            self.data.setdefault("summaries", {})
-            self.data.setdefault("summary_states", {})
-            self.data.setdefault("daily_summary_generation_time", "22:00")
-            self.data.setdefault("ai_model", None)
-            self.data.setdefault("ai_models", [])
-            self.data.setdefault("next_ai_model_id", 1)
-            self.data.setdefault("goal_draft", None)
-            self.data.setdefault("goals", [])
-            self.data.setdefault("next_goal_id", 1)
-            self.data.setdefault("projects", [])
-            self.data.setdefault("next_project_id", 1)
-            self.data.setdefault("maintenance_rules", [])
-            self.data.setdefault("next_maintenance_rule_id", 1)
-            self.data.setdefault("urgency_threshold_hours", 48)
-            self.data.setdefault("daily_plans", {})
-            self.data.setdefault("daily_plan_limit", 6)
-            self.data.setdefault("big_rock_limit", 3)
-            self.data.setdefault("daily_plan_generation_time", "06:00")
+            # Upgrade in memory. Opening a copy never rewrites the source file.
+            stored = json.loads(self.data_file.read_text(encoding="utf-8"))
+            if not isinstance(stored, dict):
+                raise ValueError("Invalid workbench data")
+            self.data.update(stored)
+            _reserve_existing_ids(self.data)
+            for project in self.data["projects"]:
+                project.setdefault("parent_project_id", None)
         if self.data["ai_model"] and not self.data["ai_models"]:
             legacy_model = dict(self.data["ai_model"])
             legacy_model.update(
@@ -256,6 +269,7 @@ class TaskManagement:
                     return existing_project
             project = {
                 "id": self.data["next_project_id"],
+                "parent_project_id": None,
                 "title": title,
                 "purpose": purpose,
                 "expected_outcome": expected_outcome,
@@ -345,6 +359,7 @@ class TaskManagement:
                 if not history:
                     history.append({
                         "at": task.get("created_at", ""),
+                        "inferred": True,
                         "status": "todo" if previous_status == "done" else previous_status,
                     })
                     if previous_status == "done" and task.get("completed_at"):
@@ -449,9 +464,15 @@ class TaskManagement:
                 self._refresh_revisions()
                 event = make_event('tasks', 'task', task_id, 'edit', changed)
                 self.data['audit_events'].append(event)
-                # Recovery is private business state, never part of audit DTOs.
+                projects = {}
+                if "project_id" in changed:
+                    projects = {str(pid): self._project_version(pid)
+                                for pid in (before["project_id"], project_id) if pid is not None}
+                # Only changed fields may be viewed through the owner's detail request.
                 self.data['task_edit_recovery'][event['id']] = dict(
-                    before=before, version=self.daily_plan_task_version(task_id), used=False)
+                    before=before, after={key: fields[key] for key in changed},
+                    project_versions=projects,
+                    version=self.daily_plan_task_version(task_id), used=False)
                 self.save()
             except Exception:
                 self.data = original
@@ -463,6 +484,33 @@ class TaskManagement:
         with self.lock:
             return deepcopy([event for event in self.data['audit_events']
                              if task_id is None or (event['object_type'] == 'task' and event['object_id'] == task_id)])
+
+    def _project_version(self, project_id):
+        last_event = next((event["id"] for event in reversed(self.data["audit_events"])
+                           if event["object_type"] == "project" and event["object_id"] == project_id), None)
+        payload = json.dumps([self.get_project(project_id), last_event], sort_keys=True)
+        return hashlib.sha256(payload.encode()).hexdigest()
+
+    def task_edit_changes(self, task_id, event_id):
+        """Allow only a specific task's editable values in the owner's detail view."""
+        with self.lock:
+            event = next((row for row in self.data["audit_events"]
+                          if row["id"] == event_id and row["module"] == "tasks"
+                          and row["object_type"] == "task" and row["object_id"] == task_id
+                          and row["operation"] in ("edit", "undo")), None)
+            if not event:
+                raise KeyError(event_id)
+            undo = event["operation"] == "undo"
+            record = self.data["task_edit_recovery"].get(event["undo_of"] if undo else event_id)
+            if not record or "after" not in record:
+                return {}
+            changes = {}
+            allowed = {"title", "description", "project_id", "planned_date", "due_at"}
+            for key in event["changed_fields"]:
+                if key in allowed and key in record["before"] and key in record["after"]:
+                    old, new = record["before"][key], record["after"][key]
+                    changes[key] = dict(before=new, after=old) if undo else dict(before=old, after=new)
+            return changes
 
     def undo_task_edit(self, event_id):
         with self.lock:
@@ -476,6 +524,14 @@ class TaskManagement:
                     or recovery['version'] != self.daily_plan_task_version(task_id)):
                 raise StaleTaskError('Later changes prevent undo; refresh the task')
             before = recovery['before']
+            if "project_id" in event["changed_fields"]:
+                try:
+                    versions = recovery.get("project_versions")
+                    if not versions or any(self._project_version(int(pid)) != version
+                                           for pid, version in versions.items()):
+                        raise StaleTaskError("Project changed after this edit")
+                except KeyError:
+                    raise StaleTaskError("Project no longer exists") from None
             if before['project_id'] is not None:
                 try:
                     self.get_project(before['project_id'])
@@ -814,9 +870,14 @@ class TaskManagement:
             "path": "daily-plan/",
             "children": (
                 {"key": "daily_plan", "label": "今日计划", "path": "daily-plan/"},
-                {"key": "tasks", "label": "任务与项目", "path": "tasks/"},
+                {"key": "tasks", "label": "任务列表", "path": "tasks/"},
+                {"key": "projects", "label": "项目管理", "path": "projects/"},
+                {"key": "ideas", "label": "想法管理", "path": "ideas/"},
                 {"key": "goals", "label": "目标管理", "path": "goals/"},
+                {"key": "rules", "label": "维护规则", "path": "maintenance-rules/"},
                 {"key": "summaries", "label": "每日总结", "path": "summaries/"},
+                {"key": "recycle", "label": "回收站", "path": "tasks/recycle/"},
+                {"key": "task_settings", "label": "设置", "path": "tasks/settings/"},
             ),
         },)
 
@@ -1178,6 +1239,11 @@ class TaskManagement:
         return task["status"] != "done" and (
             not task.get("planned_date") or task["planned_date"] <= plan_date
         )
+
+    def read_plan_history(self, plan_date):
+        with self.lock:
+            plan = self.data["daily_plans"].get(plan_date)
+            return deepcopy(plan_history(plan, plan_date, self.data["tasks"]))
 
     @journal('get_daily_plan', automatic=True)
     def get_daily_plan(self, plan_date, now=None):
@@ -1669,10 +1735,22 @@ class TaskManagement:
         self._refresh_revisions()
         self.data_file.parent.mkdir(parents=True, exist_ok=True)
         temporary_file = self.data_file.with_suffix(self.data_file.suffix + ".tmp")
-        temporary_file.write_text(
-            json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        temporary_file.replace(self.data_file)
+        try:
+            output = temporary_file.open("x", encoding="utf-8")
+        except FileExistsError:
+            if not temporary_file.is_file():
+                raise
+            # Preserve a leftover file from an interrupted process for inspection.
+            output = NamedTemporaryFile(mode="w", encoding="utf-8", delete=False,
+                                        dir=self.data_file.parent, suffix=".tmp")
+            temporary_file = Path(output.name)
+        try:
+            with output:
+                json.dump(self.data, output, ensure_ascii=False, indent=2)
+            temporary_file.replace(self.data_file)
+        except BaseException:
+            temporary_file.unlink(missing_ok=True)
+            raise
 
     @contextmanager
     def business_transaction(self):

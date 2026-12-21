@@ -81,7 +81,7 @@ function toggleMenu(){
 const username = ref('')
 const password = ref('')
 
-const isTasks = computed(() => /^\/(?:tasks(?:\/\d+)?|projects\/\d+|maintenance-rules\/\d+|ideas\/\d+\/new-project)\/$/.test(route.path))
+const isTasks = computed(() => /^\/(?:tasks(?:\/(?:\d+|recycle|settings))?|projects(?:\/\d+)?|maintenance-rules(?:\/\d+)?|ideas(?:\/\d+\/new-project)?)\/$/.test(route.path))
 const current = computed(() => {
   if (isTasks.value) return 'tasks'
   if (/^\/goals(?:\/(?:\d+|draft|week|month))?\/$/.test(route.path)) return 'goals'
@@ -98,11 +98,11 @@ watch([current,()=>session.value?.authenticated],([section,signedIn])=>{
   else if(section==='stock')stockExpanded.value=true
 },{immediate:true})
 const sectionLabel: Record<string, string> = {
-  tasks: '任务与项目', goals: '目标管理', summaries: '每日总结',
+  tasks: '任务列表', goals: '目标管理', summaries: '每日总结',
   daily_plan: '今日计划', settings: '模型设置', dashboard: '总驾驶舱', stock: '个人炒股系统', module: '业务模块',
 }
 const activeItem = computed(() => {
-  const currentPath = isTasks.value ? '/tasks/' : route.path
+  const currentPath = route.path
   const entries = session.value?.navigation.flatMap(item => [...(item.children ?? []), item]) ?? []
   let bestLength = 0
   let selected

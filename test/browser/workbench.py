@@ -99,8 +99,10 @@ def check_dashboard(page, base):
 @verified
 def check_workspaces(page, base):
     page.goto(base+'app/tasks/')
-    page.get_by_role('button', name='更多栏目').click(timeout=1500)
-    page.get_by_role('button', name='回收站', exact=True).click()
+    nav = page.locator('#main-navigation')
+    nav.get_by_role('link', name='回收站', exact=True).click()
+    expect(page.locator('#content h1')).to_have_text('回收站')
+    nav.get_by_role('link', name='任务列表', exact=True).click()
     page.get_by_role('button', name='全部任务', exact=True).click()
     page.fill('#task-query','没有匹配的名字')
     page.get_by_role('button', name='重置搜索').click()
@@ -241,7 +243,7 @@ def check_failed_reads(page, base):
     expect(page.locator('#summary-content')).to_have_value('尚未提交的总结')
 
     page.goto(base+'app/tasks/')
-    page.get_by_role('button', name='想法', exact=True).click()
+    page.locator('#main-navigation').get_by_role('link', name='想法管理').click()
     page.fill('#idea-text', '一次提交只应有一条记录')
     page.route('**/api/workspace', fail_read, times=1)
     page.get_by_role('button', name='保存想法').click()

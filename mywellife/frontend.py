@@ -62,8 +62,8 @@ class FrontendHandlerMixin:
         elif path.startswith(self.base_path):
             page = path[len(self.base_path):].rstrip("/") + "/"
             built_in = re.fullmatch(
-                r"(?:login|daily-plan(?:/settings)?|tasks(?:/[0-9]+)?|projects/[0-9]+|"
-                r"maintenance-rules/[0-9]+|ideas/[0-9]+/new-project|goals(?:/(?:[0-9]+|draft|week|month))?|"
+                r"(?:login|daily-plan(?:/settings)?|tasks(?:/(?:[0-9]+|recycle|settings))?|projects(?:/[0-9]+)?|"
+                r"maintenance-rules(?:/[0-9]+)?|ideas(?:/[0-9]+/new-project)?|goals(?:/(?:[0-9]+|draft|week|month))?|"
                 r"summaries(?:/[0-9]{4}-[0-9]{2}-[0-9]{2})?|settings/ai)/", page
             )
             if not built_in:

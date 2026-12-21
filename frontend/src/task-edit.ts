@@ -1,0 +1,24 @@
+import type {Task} from './tasks'
+
+export const fieldLabels={title:'任务名称',description:'任务说明',project_id:'所属项目',planned_date:'计划执行日',due_at:'到期时间'}
+export type Field=keyof typeof fieldLabels
+export const fields=Object.keys(fieldLabels) as Field[]
+export function editFields(task:Task){
+ return {title:task.title,description:task.description,project_id:task.project_id,
+  planned_date:task.planned_date||'',due_at:(task.due_at||'').slice(0,16)}
+}
+export function compare(original:Task,current:Task,form:ReturnType<typeof editFields>){
+ const prior=editFields(original),latest=editFields(current)
+ return fields.filter(key=>prior[key]!==latest[key]||prior[key]!==form[key]).map(key=>({
+  key,before:prior[key],after:latest[key],draft:form[key],
+  overlap:prior[key]!==latest[key]&&prior[key]!==form[key]&&latest[key]!==form[key]
+ }))
+}
+
+export const operations:Record<string,string>={
+ edit:'编辑',undo:'退回',set_task_status:'调整状态',create_task_from_idea:'从想法建立任务',
+ create_project_task:'创建项目任务',delete_task:'移入回收站',restore_task:'恢复任务',
+ set_task_planned_date:'调整计划日',set_task_due_at:'调整到期时间',generate_maintenance_tasks:'按规则生成任务',
+ save_task_priority_inputs:'调整优先级依据',save_task_priority_override:'调整象限',save_task_next_action:'调整下一步',
+ act_on_daily_plan_task:'更新今日计划',add_task_to_daily_plan:'加入今日计划',remove_task_from_daily_plan:'移出今日计划'
+}

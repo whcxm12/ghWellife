@@ -22,7 +22,7 @@ def read_retry(page, base):
 
 @verified
 def double_submit(page, base):
-    button(page, '想法').click()
+    page.locator('#main-navigation').get_by_role('link', name='想法管理').click()
     text = '测试一次保存'
     page.fill('#idea-text', text)
     submit = button(page, '保存想法')

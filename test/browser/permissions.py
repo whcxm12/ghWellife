@@ -43,7 +43,7 @@ def task_csrf(page, base):
 @verified
 def idea_csrf(page, base):
     page.goto(base + 'app/tasks/')
-    button(page, '想法').click()
+    page.locator('#main-navigation').get_by_role('link', name='想法管理').click()
     csrf_save(page, 'workspace/action', '保存想法', '#idea-text', '未提交想法')
 
 

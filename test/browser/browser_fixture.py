@@ -1,4 +1,5 @@
 """Isolated local HTTP server and Chromium sessions for browser regression tests."""
+import json
 import os
 import secrets
 import tempfile
@@ -23,13 +24,15 @@ class TestHandler(AppRequestHandler):
 
 
 @contextmanager
-def local_app(*, acceptance=False, engine='chromium'):
+def local_app(*, acceptance=False, engine='chromium', initial=None):
     if not __debug__:
         raise RuntimeError("Run browser tests with assertions enabled")
     secret = secrets.token_urlsafe(28)
     prefix = '/fixture/' if acceptance else '/nested/life/'
     with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
         data = Path(folder) / 'synthetic.json'
+        if initial is not None:
+            data.write_text(json.dumps(initial), encoding="utf8")
         modules = (AcceptanceModule(data),) if acceptance else ()
         with create_server(port=0, account=Account('fixture', secret), now=NOW,
                            base_path=prefix, data_file=data, business_modules=modules,

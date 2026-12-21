@@ -43,7 +43,7 @@ def summary(page, base):
 @verified
 def idea(page, base):
     page.goto(base + 'app/tasks/')
-    button(page, '想法').click()
+    page.locator('#main-navigation').get_by_role('link', name='想法管理').click()
     page.fill('#idea-text', '一次录入的想法')
     inject(page, 'workspace', 503)
     button(page, '保存想法').click()

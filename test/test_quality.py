@@ -34,6 +34,9 @@ class QualityChecks(unittest.TestCase):
                 (True, source), (False, source + '\n' + source),
                 (False, source.replace('recovery.summary', 'recovery.not_a_test')),
                 (False, source.replace('P14', 'P01')),
+                (False, source.replace('P04.6', 'P04')),
+                (False, source.replace('R7', 'R3')),
+                (False, source.replace('TM01', 'TM45')),
                 (False, source.replace('|AC-01|', '|removed|')),
                 (False, source.replace('|P01 P14|', '|P01 P01 P14|')),
                 (False, source + '\n' + next(line for line in source.splitlines()

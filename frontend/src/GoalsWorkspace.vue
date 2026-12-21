@@ -32,6 +32,10 @@ function closeCreate(){
 const actual=ref(''),achieved=ref(false),taskId=ref<number|undefined>(),confirmOpen=ref(false)
 const missing=computed(()=>!!data.value && /^\/goals\/\d+\/$/.test(route.path) && !selected.value)
 const selected=computed(()=>data.value?.goals.find(g=>route.path==='/goals/'+g.id+'/'))
+const linkedTasks=computed(()=>{
+ const tasks=new Map(data.value?.tasks.map(task=>[task.id,task]))
+ return selected.value?.task_ids.map(id=>({id,task:tasks.get(id)}))||[]
+})
 const months=computed(()=>data.value?.goals.filter(g=>g.period_type==='month')||[])
 const status=(value:string)=>({todo:'待办',in_progress:'进行中',done:'已完成'}[value]||value)
 function setProgress(goal?:Goal){monthlyId.value=String(goal?.monthly_goal_id||'');actual.value=goal?.actual_value||'';achieved.value=goal?.achieved||false}
@@ -85,7 +89,10 @@ onMounted(loadWorkspace)
  <section v-if="selected" class="panel"><h2>{{selected.title}}</h2><p>{{selected.period_type==='week'?'周目标':'月目标'}} · {{selected.period}}</p><p>完成标准：{{selected.completion_criterion}}</p><p>{{selected.kind==='quantitative'?'量化目标 · 目标值 '+selected.target_value:'定性目标'}} · {{selected.progress}}</p><p v-if="selected.period_type==='week'">关联月目标：<router-link v-if="selected.monthly_goal_id" :to="'/goals/'+selected.monthly_goal_id+'/'">{{months.find(g=>g.id===selected?.monthly_goal_id)?.title}}</router-link><span v-else>未关联</span></p>
  <form @submit.prevent="run('goals/progress',{id:selected.id,actual_value:String(actual),achieved},'进度已保存')"><h3>登记进度</h3><template v-if="selected.kind==='quantitative'"><label for="goal-actual">实际值</label><a-input v-model="actual" :input-attrs="{id:'goal-actual',inputmode:'decimal',required:true}"/></template><a-checkbox v-else v-model="achieved">确认已达成</a-checkbox><a-button html-type="submit" type="primary" :loading="busy">保存进度</a-button></form>
  <form v-if="selected.period_type==='week'" @submit.prevent="run('goals/monthly-link',{id:selected.id,monthly_goal_id:monthlyId},'月目标关联已保存')"><label for="goal-linked-month">关联月目标</label><a-select id="goal-linked-month" aria-label="关联月目标" v-model="monthlyId" :options="[{value:'',label:'未关联'},...months.map(g=>({value:String(g.id),label:g.title+' · '+g.period}))]"/><a-button html-type="submit" :loading="busy">保存月目标关联</a-button></form>
- <h3>关联任务</h3><ul class="goal-list"><li v-for="task in data.tasks.filter(t=>selected?.task_ids.includes(t.id))" :key="task.id"><router-link :to="'/tasks/'+task.id+'/'">{{task.title}}</router-link><span>{{status(task.status)}}</span></li></ul><p v-if="!selected.task_ids.length" class="muted">暂无关联任务</p>
+ <h3>关联任务</h3><ul class="goal-list"><li v-for="{id,task} in linkedTasks" :key="id">
+  <template v-if="task"><router-link :to="'/tasks/'+id+'/'">{{task.title}}</router-link><span>{{status(task.status)}}</span></template>
+  <span v-else>任务 #{{id}} · 已删除或无法读取</span>
+ </li></ul><p v-if="!selected.task_ids.length" class="muted">暂无关联任务</p>
  <form @submit.prevent="taskId && run('goals/link',{id:selected.id,task_id:taskId},'任务已关联')"><label for="goal-task">选择任务</label><a-select id="goal-task" aria-label="选择任务" v-model="taskId" :options="data.tasks.map(t=>({value:t.id,label:t.title+' · '+status(t.status)}))"/><a-button html-type="submit" :disabled="!taskId" :loading="busy">关联任务</a-button></form></section>
  <a-drawer :visible="creating" width="min(480px,100vw)" :mask-closable="false" :esc-to-close="!busy" :closable="!busy" :footer="false" title="登记目标" @cancel="closeCreate">
  <a-alert v-if="error" type="error" role="alert">{{error}}</a-alert><p class="muted">北京时间本周从 {{data.periods.week_start}} 开始</p><form class="task-edit" @submit.prevent="create">

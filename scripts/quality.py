@@ -22,8 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / 'docs/quality-matrix.md'
 BROWSER = ROOT / 'test/browser'
 SUITES = ('workbench', 'authentication', 'recovery', 'permissions', 'network_failures',
-          'mobile', 'stock_navigation', 'receipt')
+          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation')
 VARIANTS = {
+    'task_navigation.check_columns': ['1440', '768', '390', '320'],
+    'task_conflict.check_edit_conflict': ['1440', '768', '390', '320'],
+    'plan_history.check_plan_history': ['1440', '768', '390', '320'],
+    'plan_history.check_legacy_details': ['1440', '768', '390', '320'],
     'authentication.check_access': ['1440', '768', '390', '320'],
     'recovery.stock': [f'{origin}-2026-12-{day}' for origin in ('overview', 'trades')
                        for day in (10, 15, 18)],
@@ -55,10 +59,14 @@ def matrix():
     functions = collections.Counter(sources())
     rows, covered, signatures = [], set(), set()
     srs, = ROOT.glob('docs/01-*/*SRS*md')
-    links = re.findall(r'^\|(P\d\d)\|[^|]+\|[^|]+\|([^|]+)\|', srs.read_text(encoding='utf8'), re.M)
-    required = {(p, r) for p, rules in links for r in re.findall(r'R[1-6]', rules)}
-    if {p for p, _ in required} != {f'P{i:02}' for i in range(1, 15)}:
-        raise ValueError('SRS must enumerate P01 through P14')
+    section = srs.read_text(encoding='utf8').split('### 3.3 ', 1)[-1].split('### 3.4 ', 1)[0]
+    links = re.findall(r'^\|(P[^|]+)\|[^|]+\|[^|]+\|([^|]+)\|', section, re.M)
+    page_ids = {f'P{i:02}' for i in range(1, 15) if i != 4} | {f'P04.{i}' for i in range(1, 7)}
+    if {p for p, _ in links} != page_ids or len(links) != len(page_ids):
+        raise ValueError('SRS must enumerate all pages including P04.1 through P04.6')
+    if any(not re.fullmatch(r'R[1-7](、R[1-7])*', rules) for _, rules in links):
+        raise ValueError('Invalid SRS rule')
+    required = {(p, r) for p, rules in links for r in rules.split('、')}
     for line in MATRIX.read_text(encoding='utf8').splitlines():
         if not line.startswith('|AC-'):
             continue
@@ -73,10 +81,11 @@ def matrix():
         cases = names.split()
         if not cases or len(set(cases)) != len(cases) or any(functions[c] != 1 for c in cases):
             raise ValueError(f'{key}: missing or ambiguous test reference')
-        if not re.fullmatch('0[1-7]( 0[1-7])*', issues):
+        if not issues.split() or any(not re.fullmatch(r'0[1-7]|TM(?:0[1-9]|[1-3][0-9]|4[0-4])', ticket)
+                                     for ticket in issues.split()):
             raise ValueError(f'{key}: invalid ticket')
-        if not re.fullmatch(r'P(0[1-9]|1[0-4])( P(0[1-9]|1[0-4]))*', pages) or not re.fullmatch(
-                r'R[1-6]( R[1-6])*', rules):
+        if not pages.split() or set(pages.split()) - page_ids or not re.fullmatch(
+                r'R[1-7]( R[1-7])*', rules):
             raise ValueError(f'{key}: invalid page or rule')
         covered.update((p, r) for p in pages.split() for r in rules.split())
         rows.append(dict(id=key, pages=pages.split(), rules=rules.split(), tickets=issues.split(), cases=cases))

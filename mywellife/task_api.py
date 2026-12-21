@@ -1,10 +1,10 @@
 """Explicit browser projections: never serialize internal application configuration."""
-from datetime import datetime, timedelta, timezone, date
+from datetime import datetime, date, timedelta
 from urllib.parse import parse_qs, urlsplit
 from .task_management import StaleTaskError
 from .audit import audit_context
 
-BEIJING = timezone(timedelta(hours=8))
+from .plan_history import BEIJING
 
 class TaskAPIHandlerMixin:
     def task_json(self, value, status=200, include_body=True):
@@ -33,7 +33,8 @@ class TaskAPIHandlerMixin:
 
     def handle_task_api_get(self, path, include_body):
         audit = path == self.base_path + 'api/tasks/audit'
-        if path != self.base_path + 'api/task-data' and not audit:
+        current = path == self.base_path + 'api/tasks/current'
+        if path != self.base_path + 'api/task-data' and not audit and not current:
             return False
         if not self.is_signed_in():
             self.task_json({'error': 'unauthenticated'}, 401, include_body)
@@ -41,14 +42,23 @@ class TaskAPIHandlerMixin:
         tm = self.task_management
         now = (self.now or datetime.now(BEIJING)).astimezone(BEIJING)
         try:
-            query = parse_qs(urlsplit(self.path).query, max_num_fields=4)
+            query = parse_qs(urlsplit(self.path).query, max_num_fields=4, keep_blank_values=True)
             with tm.lock, audit_context(platform='web'):
-                if audit:
-                    if set(query) != {'task_id'} or len(query['task_id']) != 1:
+                if audit or current:
+                    if (set(query) - {'task_id', 'event_id'} or len(query.get('task_id', [])) != 1
+                            or ('event_id' in query and (current or len(query['event_id']) != 1))):
                         raise ValueError('Task identifier required')
                     task_id = int(query['task_id'][0])
-                    tm.get_task(task_id)
-                    self.task_json({'events': tm.list_audit_events(task_id)}, include_body=include_body)
+                    task = tm.get_task(task_id)
+                    if current:
+                        if task.get('deleted_at'):
+                            raise KeyError(task_id)
+                        result = {'task': self.task_projection(task, now)}
+                    elif 'event_id' in query:
+                        result = {'changes': tm.task_edit_changes(task_id, query['event_id'][0])}
+                    else:
+                        result = {'events': tm.list_audit_events(task_id)}
+                    self.task_json(result, include_body=include_body)
                     return True
                 tasks = tm.list_tasks()
                 if 'task_id' in query:
@@ -59,10 +69,12 @@ class TaskAPIHandlerMixin:
                 plan_date = query.get('date', [now.date().isoformat()])[0]
                 if date.fromisoformat(plan_date).isoformat() != plan_date:
                     raise ValueError('Invalid date')
+                if 'date' in query:
+                    if len(query) != 1 or len(query['date']) != 1:
+                        raise ValueError('Expected a single plan date')
+                    self.task_json(tm.read_plan_history(plan_date), include_body=include_body)
+                    return True
                 plan = tm.get_daily_plan(plan_date, now=now)
-                if plan_date != now.date().isoformat() and plan is not None:
-                    # Historical membership also retains deleted task instances.
-                    tasks = [tm.get_task(task_id) for task_id in plan['task_ids']]
                 projections = [self.task_projection(task, now) for task in tasks]
                 for task, projection in zip(tasks, projections):
                     projection['can_add'] = bool(plan and plan_date == now.date().isoformat()

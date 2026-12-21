@@ -5,6 +5,23 @@ from pathlib import Path
 from mywellife.task_management import TaskManagement, StaleTaskError
 
 class TaskAuditTests(unittest.TestCase):
+    def test_project_changes_block_undo_of_transfer(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "tasks.json"
+            tm = TaskManagement(path)
+            for title in ("A", "B"):
+                tm.create_project_from_idea(tm.create_idea(title)["id"], title, "目的", "成果")
+            tm.create_project_task(1, "事项")
+            tm.edit_task(1, tm.daily_plan_task_version(1), "事项", "", 2, "", "")
+            event = tm.list_audit_events(1)[-1]
+            tm.complete_project(1, True)
+            with self.assertRaises(StaleTaskError):
+                TaskManagement(path).undo_task_edit(event["id"])
+            tm.reopen_project(1)
+            with self.assertRaises(StaleTaskError):
+                TaskManagement(path).undo_task_edit(event["id"])
+            self.assertEqual(TaskManagement(path).get_task(1)["project_id"], 2)
+
     def test_edit_and_undo_survive_restart_without_values_in_log(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'tasks.json'
@@ -74,10 +91,23 @@ class TaskAuditHTTPTests(unittest.TestCase):
                 self.assertEqual(events[0]['platform'], 'web')
                 self.assertEqual(events[0]['actor'], 'owner')
                 self.assertNotIn('Edited title', json.dumps(events))
+                details = 'tasks/audit?task_id=1&event_id=' + events[0]['id']
+                self.assertEqual(request(details), (200, {'changes': {
+                    'title': {'before': 'Original title', 'after': 'Edited title'}}}))
+                self.assertEqual(request(details.replace('task_id=1', 'task_id=2'))[0], 404)
+                edit.update(description='second window')
+                self.assertEqual(request('tasks/edit', edit)[0], 409)
+                current = request('tasks/current?task_id=1')[1]['task']
+                self.assertEqual(current['title'], 'Edited title')
+                self.assertEqual(current['description'], '')
                 self.assertEqual(request('tasks/undo', dict(event_id=events[0]['id']))[0], 403)
                 self.assertEqual(request('tasks/undo', dict(event_id=events[0]['id'], csrf_token=csrf))[0], 200)
                 self.assertEqual(request('task-data?task_id=1')[1]['tasks'][0]['title'], 'Original title')
                 self.assertEqual(request('tasks/undo', dict(event_id=events[0]['id'], csrf_token=csrf))[0], 409)
+                self.assertEqual(request(details)[1]['changes']['title']['after'], 'Edited title')
+                undo = request('tasks/audit?task_id=1')[1]['events'][-1]
+                self.assertEqual(request('tasks/audit?task_id=1&event_id=' + undo['id'])[1],
+                                 {'changes': {'title': {'before': 'Edited title', 'after': 'Original title'}}})
                 self.assertNotIn('task_edit_recovery', json.dumps(request('task-data')[1]))
             finally:
                 server.shutdown()
