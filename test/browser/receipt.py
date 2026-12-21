@@ -1,6 +1,8 @@
 """Receipt isolation and redaction of failed workbook imports in the audit log."""
 
+from io import BytesIO
 import re
+from zipfile import ZipFile
 
 from outcome import verified
 from playwright.sync_api import expect
@@ -32,12 +34,13 @@ def check_receipt_and_audit(stock):
     sheets = {s: [headers] for s, headers in ledger.workbook_headers().items()}
     sheets['股票成交'].append(['buy', 'SH', '600000', '虚构', '2025-12-01T09:30:00', '100', '10', '0', '', '', '', '2'])
     preview = ledger.preview_workbook(workbook(sheets))
-    try:
-        ledger.confirm_workbook(preview['token'], [dict(sheet='股票成交', row=2)], actor='fixture')
-    except ValueError:
-        pass
-    else:
-        raise AssertionError('missing reason unexpectedly accepted')
+    client = page.context.request
+    session = client.get(stock.base + 'api/session').json()
+    csrf = session['csrf_token']
+    failed = client.post(stock.base + 'api/stock/workbook-confirm', data=dict(
+        token=preview['token'], rows=[dict(sheet='股票成交', row=2)], csrf_token=csrf))
+    assert failed.status == 400
+    assert_private_outputs(stock, preview['token'], csrf, failed.text())
 
     stock.go('持仓与自选')
     stock.go('数据管理')
@@ -52,6 +55,23 @@ def check_receipt_and_audit(stock):
     assert preview['token'] not in page.locator('#content').inner_text()
     expect(page.locator('#content')).to_contain_text('导入失败')
     expect(page.locator('#content')).to_contain_text(re.compile(r'工作簿 #failed-\d+'))
+
+
+def assert_private_outputs(stock, marker, csrf, failure):
+    client = stock.page.context.request
+    history = client.get(stock.base + 'api/stock/history')
+    export = client.post(stock.base + 'api/stock/export', data=dict(filters={}, csrf_token=csrf))
+    assert history.status == export.status == 200
+    with stock.ledger.connect() as connection:
+        rows = [row[0] for row in connection.execute('SELECT payload FROM stock_audit')]
+    assert rows and any('import_failed' in row for row in rows)
+    with ZipFile(BytesIO(export.body())) as archive:
+        assert 'xl/workbook.xml' in archive.namelist()
+        parts = [archive.read(name) for name in archive.namelist()]
+    for value in (marker, csrf):
+        assert value not in failure and value not in history.text()
+        assert all(value not in row for row in rows)
+        assert all(value.encode() not in part for part in parts)
 
 
 if __name__ == '__main__':

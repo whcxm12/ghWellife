@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 import re
 import secrets
+import sys
 import threading
 import time
 from urllib.parse import parse_qs, urlsplit
@@ -142,6 +143,16 @@ class AppRequestHandler(StockHTTPMixin, FeishuHandlerMixin, DashboardPagesMixin,
     business_modules = ()
     secure_cookie = False
     now = None
+
+    def log_request(self, code='-', size='-'):
+        # Request targets can contain private search terms and temporary identifiers.
+        method = self.command if self.command in ('GET', 'HEAD', 'POST', 'OPTIONS') else 'OTHER'
+        status = int(code) if isinstance(code, int) else '-'
+        sys.stderr.write(f'[{self.log_date_time_string()}] {method} {status}\n')
+
+    def log_message(self, format, *args):
+        # BaseHTTPRequestHandler also logs malformed request lines verbatim.
+        sys.stderr.write(f'[{self.log_date_time_string()}] HTTP diagnostic\n')
 
     def do_GET(self):
         self.respond(include_body=True)

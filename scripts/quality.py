@@ -1,4 +1,9 @@
 """Run MyWellife checks locally. Evidence contains identifiers and counts only."""
+if __package__:
+    from .preflight import probe
+else:
+    from preflight import probe
+
 import argparse
 import ast
 import collections
@@ -105,17 +110,60 @@ def main():
 
 
 
+def rehearsal_result(text, timed_out=False):
+    stages = ['startup', 'business', 'layout']
+    result = dict(status='failed', stages=[])
+    active = 'browser'
+    try:
+        for line in text.splitlines():
+            row = json.loads(line)
+            if row.get('stage') not in stages:
+                continue
+            active = row['stage']
+            if row.get('status') == 'running':
+                continue
+            if row.get('status') != 'passed':
+                reason = row.get('reason')
+                result.update(failed_stage=row['stage'], reason=reason if reason in
+                              ('mismatch', 'timeout', 'execution') else 'unknown')
+                if type(row.get('elapsed_ms')) is int:
+                    result['elapsed_ms'] = row['elapsed_ms']
+                result['retry'] = ('confirm_rollback_and_review' if reason == 'timeout'
+                                   else 'resolve_and_reapprove')
+                return result
+            if type(row.get('elapsed_ms')) is not int or row['elapsed_ms'] < 0:
+                return result
+            result['stages'].append(dict(stage=row['stage'], elapsed_ms=row['elapsed_ms']))
+        expected = dict(status='passed', scope='loopback', unchanged=True, assets=3, anonymous=8,
+                        history=18, layouts=48, errors=0, writes=0)
+        if [s['stage'] for s in result['stages']] == stages and row == expected and not timed_out:
+            result.update(expected)
+    except (ValueError, AttributeError):
+        pass
+    if timed_out:
+        result.update(failed_stage=active, reason='timeout', retry='confirm_rollback_and_review',
+                      timeout_seconds=240)
+    return result
+
+
 def command(name, args, cwd=ROOT):
     print(f'Checking {name}', flush=True)
     env = dict(os.environ, PYTHONPATH=str(ROOT), PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
     for key in ('OUTPUT_DIR', 'PYTHONOPTIMIZE', 'MYWELLIFE_DATA_FILE'):
         env.pop(key, None)
     try:
-        proc = subprocess.run(args, env=env, cwd=cwd, capture_output=True, timeout=300)
+        proc = subprocess.run(args, env=env, cwd=cwd, capture_output=True,
+                              timeout=240 if name == 'rehearsal' else 300)
     except (OSError, subprocess.TimeoutExpired) as error:
+        if name == 'rehearsal' and isinstance(error, subprocess.TimeoutExpired):
+            return rehearsal_result((error.stdout or b'').decode('utf-8', errors='replace'), timed_out=True)
         return dict(status='failed', error=type(error).__name__)
     text = proc.stdout.decode('utf-8', errors='replace').replace('\r\n', '\n')
     info = dict(status='passed' if proc.returncode == 0 else 'failed', exit=proc.returncode)
+    if name == 'rehearsal':
+        info.update(rehearsal_result(text))
+        if proc.returncode:
+            info['status'] = 'failed'
     if name == 'unit':
         match = re.search(r'^UNIT_COUNTS (\d+) (\d+)$', text, re.M)
         if match and int(match[1]) > int(match[2]):
@@ -164,7 +212,8 @@ def frontend(checks, npm):
             return False
         built = assets(clean)
         same = bool(built) and built == assets(ROOT)
-        checks['assets'] = dict(status='passed' if same else 'failed', count=len(built))
+        checks['assets'] = dict(status='passed' if same else 'failed', count=len(built),
+                                sha256={path.as_posix(): value.hex() for path, value in built.items()})
         return same
 
 
@@ -206,12 +255,20 @@ def run(rows):
     report = ROOT / 'data/quality/last.json'
     evidence = dict(status='running', started=datetime.now(timezone.utc).isoformat(),
                     matrix=hashlib.sha256(MATRIX.read_bytes()).hexdigest(), checks=checks, conditions=rows)
+    checks['preflight'] = probe(ROOT)
+    if checks['preflight']['status'] != 'passed':
+        evidence.update(status='failed', finished=datetime.now(timezone.utc).isoformat())
+        report.write_text(json.dumps(evidence), encoding='utf8')
+        print('Preflight failed:', checks['preflight']['phase'], file=sys.stderr)
+        return 1
     usable = frontend(checks, npm)
     checks['unit'] = command('unit', [sys.executable, '-B', 'scripts/quality_unit.py'])
     checks['bridge'] = command('bridge', [npm, 'test', '--prefix', 'integrations/openclaw'])
     for suite in SUITES:
         checks[suite] = (command(suite, [sys.executable, '-B', f'test/browser/{suite}.py'])
                          if usable else dict(status='not_run'))
+    checks['rehearsal'] = (command('rehearsal', [sys.executable, '-B', 'test/browser/rehearse.py'])
+                           if usable else dict(status='not_run'))
     for row in rows:
         evaluate(row, checks)
     statuses = {item['status'] for item in list(checks.values()) + rows}
