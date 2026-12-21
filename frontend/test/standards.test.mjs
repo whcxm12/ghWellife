@@ -31,6 +31,9 @@ test('file and function limits and the exact API transport boundary', async () =
   }
   for (const code of [
     'function other() { fetch(url) }',
+    'function other() { fetch!(url) }',
+    'function other() { (fetch as typeof fetch)(url) }',
+    'function other() { (window.fetch satisfies typeof fetch)(url) }',
     'function other() { function transport() { fetch(url) } }',
     'function transport() { const other = () => fetch(url) }',
   ]) {

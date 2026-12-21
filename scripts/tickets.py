@@ -5,23 +5,21 @@ import re
 import tempfile
 
 
-LINK = re.compile(r'(?<!!)\[([^\[\]\r\n]+)\]\(([^\s()]+)\)')
 TASK = re.compile(r'^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[([xX]|[ \t]+)\]([^\r\n]*)', re.M)
-
-
-DECISION = re.compile(
-    r'^(?:\d{4}-\d{2}-\d{2}\s*·\s*)?(?:用户已确认|用户确认|用户同意|已批准|验收通过)(?:[，,。]|$)'
+CONFIRMATION = re.compile(
+    r'(?:\d{4}-\d{2}-\d{2}[ \t]*·[ \t]*)?'
+    r'(?:用户已确认|用户确认|用户同意|已批准|验收通过)'
+    r'(?:[ \t]+[0-9a-f]{7,40})?[，,。]?[ \t]*(?:参见|见)?[ \t]*'
+    r'\[(?P<label>[^\[\]\r\n]+)\]\((?P<target>[^\s()]+)\)[。.]?'
 )
 
 
 def check_confirmation(confirmation):
-    links = LINK.findall(confirmation)
-    decision = LINK.sub('', confirmation).strip()
-    if (len(confirmation.splitlines()) != 1 or not links
-            or any(not label.strip() or target in ('.', '..', '#', '<>') for label, target in links)
-            or any(mark in decision for mark in '[]?？')
-            or not DECISION.match(decision)):
-        raise ValueError('record a decision and an evidence link')
+    # The linked record holds the reviewed scope. Free-form remarks belong in Comments.
+    match = CONFIRMATION.fullmatch(confirmation.strip(' \t'))
+    if (not match or len(confirmation.splitlines()) != 1 or not match['label'].strip()
+            or match['target'] in ('.', '..', '#', '<>')):
+        raise ValueError('expected a positive decision followed by one evidence link')
 
 
 def complete(text, confirmation):

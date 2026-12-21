@@ -8,6 +8,13 @@ function property(node) {
   return node.computed ? node.property?.value : node.property?.name
 }
 
+function calledMethod(callee) {
+  const wrappers = ['TSNonNullExpression', 'TSAsExpression', 'TSTypeAssertion', 'TSSatisfiesExpression',
+    'TSInstantiationExpression', 'ChainExpression']
+  while (wrappers.includes(callee.type)) callee = callee.expression
+  return callee.type === 'MemberExpression' ? property(callee) : callee.name
+}
+
 function insideTransport(context, node) {
   const owner = context.sourceCode.getAncestors(node).findLast(parent =>
     ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(parent.type))
@@ -20,8 +27,7 @@ function boundaries(context) {
   const report = (node, message) => context.report({ node, message })
   const listeners = {
     CallExpression(node) {
-      const callee = node.callee
-      const method = callee.type === 'MemberExpression' ? property(callee) : callee.name
+      const method = calledMethod(node.callee)
       if (method === 'fetch' && !(isTransport && insideTransport(context, node))) {
         report(node, '请使用 api.ts 的请求封装')
       }
@@ -33,7 +39,7 @@ function boundaries(context) {
       }
     },
     NewExpression(node) {
-      if ((node.callee.name ?? property(node.callee)) === 'XMLHttpRequest') {
+      if (calledMethod(node.callee) === 'XMLHttpRequest') {
         report(node, '禁止直接创建 XMLHttpRequest')
       }
     },

@@ -29,16 +29,20 @@ class ReworkChecks(unittest.TestCase):
                        '已确认[证据]( )', '已确认\n[证据](a)', '已确认', '2026-12-21 [证据](a)', '见[证据](a)', '请确认[证据](a)']
             invalid.extend(decision + ' [证据](a)' for decision in (
                 '等待用户确认', '请用户确认', '尚未验收通过', 'not approved', '用户确认未通过',
-                '用户确认 未通过', '用户已确认？', '用户确认不批准'))
+                '用户确认 未通过', '用户已确认？', '用户确认不批准', '用户确认，验收未通过',
+                '用户已确认，暂不批准', '用户确认，仍待确认', '用户同意，推迟归档'))
             open_items = ['-  [ ]', '*\t[ ]', '+ [ ]', '  2. [ ]', '1)\t[ ]', '- [\t]', '- [  ]']
             cases = [(bad, '') for bad in invalid] + [(valid, mark + ' 待验') for mark in open_items]
-            for confirmation, extra in cases + [(valid, '')]:
+            dated = '2026-12-21 · 用户已确认，见[本轮范围](../spec.md#范围)'
+            versioned = '2026-12-21 · 用户已确认 abcdef0，见[范围](../spec.md#验收)。'
+            accepted = (valid, dated, versioned)
+            for confirmation, extra in cases + [(decision, '') for decision in accepted]:
                 with self.subTest(extra=extra, valid=confirmation == valid):
                     original = (template + extra).encode()
                     issue.write_bytes(original)
                     result = subprocess.run([sys.executable, '-B', script, issue, '--confirmed', confirmation],
                                             cwd=root, capture_output=True, timeout=10)
-                    if extra or confirmation != valid:
+                    if extra or confirmation not in accepted:
                         self.assertNotEqual(result.returncode, 0)
                         self.assertEqual(issue.read_bytes(), original)
                     else:
