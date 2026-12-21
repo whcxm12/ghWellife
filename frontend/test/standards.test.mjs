@@ -1,0 +1,41 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { ESLint } from 'eslint'
+
+const eslint = new ESLint()
+async function violations(source, filePath = 'src/Example.vue') {
+  const [result] = await eslint.lintText(source, { filePath })
+  assert.equal(result.fatalErrorCount, 0)
+  return result.messages.map(message => message.ruleId)
+}
+
+const vue = code => '<script setup lang="ts">\n' + code + '\n</script>'
+
+test('Vue code and template handlers cannot bypass the request wrapper', async () => {
+  for (const code of ['fetch(url)', 'window.fetch(url)', 'new XMLHttpRequest()', "console['log'](1)",
+                      'document.querySelector<HTMLElement>(key)', 'el.innerHTML = value']) {
+    assert.ok((await violations(vue(code))).includes('quality/boundaries'), code)
+  }
+  assert.ok((await violations('<template><button @click="fetch(url)"/></template>'))
+    .includes('quality/boundaries'))
+  assert.deepEqual(await violations(vue("// fetch(url)\nconst s = 'console.log()'\nrefEl.value?.focus()")), [])
+})
+
+test('file and function limits and the exact API transport boundary', async () => {
+  const longBody = 'void 0;\n'.repeat(79)
+  assert.ok((await violations(vue('function f(){\n' + longBody + '}'))).includes('max-lines-per-function'))
+  assert.ok((await violations('// comment\n'.repeat(501), 'src/sample.ts')).includes('max-lines'))
+  assert.deepEqual(await violations('function transport() { fetch(url) }', 'src/api.ts'), [])
+  assert.ok((await violations('function other() { fetch(url) }', 'src/api.ts')).includes('quality/boundaries'))
+})
+
+test('comments and non-network constructors do not trip boundary checks', async () => {
+  assert.deepEqual(await violations(vue("const x = new (getFactory())(); // document.querySelector('a')")), [])
+})
+
+test('public sources and imperative DOM writes are checked too', async () => {
+  assert.ok((await violations('fetch(url)', 'public/tool.ts')).includes('quality/boundaries'))
+  assert.ok((await violations(vue('document.body.appendChild(el)'), 'public/View.vue'))
+    .includes('quality/boundaries'))
+  assert.ok((await violations(vue('document.body.appendChild(el)'))).includes('quality/boundaries'))
+})

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "lint": "eslint src public --max-warnings=0",
+    "test:lint": "node --test test/standards.test.mjs",
     "typecheck": "vue-tsc --noEmit",
     "build": "vue-tsc --noEmit && vite build && python notices.py"
   },
@@ -14,9 +16,12 @@
     "vue-router": "4.6.3"
   },
   "devDependencies": {
+    "@typescript-eslint/parser": "8.76.0",
     "@vitejs/plugin-vue": "6.0.2",
+    "eslint": "10.17.0",
     "typescript": "5.9.3",
     "vite": "7.2.6",
+    "vue-eslint-parser": "10.5.1",
     "vue-tsc": "3.1.6"
   }
 }

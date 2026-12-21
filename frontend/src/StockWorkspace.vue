@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {label as auditLabel,time as auditTime,stockReference} from './audit-display'
-import {computed,nextTick,onBeforeUnmount,ref,watch} from 'vue'
+import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {useRoute,useRouter,type RouteLocationNormalized} from 'vue-router'
 import {request,RequestError,downloadWorkbook} from './api'
 import {basePath} from './main'
@@ -129,10 +129,6 @@ function changeStock(event:Event){
 }
 function correct(id:number|string,type='stock_record'){correction.value={type,id:String(id)}}
 async function corrected(){correction.value=undefined;await refresh();message.value='更正已保存，账本已重算。'}
-async function focusTrade(){
- await nextTick()
- if(matchMedia('(max-width:700px)').matches)document.querySelector<HTMLElement>('.stock-selected')?.focus()
-}
 async function selectRecord(id:number){
  const record=filtered.value?.find(r=>r.id===id)||state.value?.records.find(r=>r.id===id)
  if(!record)return
@@ -142,7 +138,6 @@ async function selectRecord(id:number){
  }else if(page.value==='funds' && destination.path==='/stock/trades/'){
    await router.push(destination)
  }else await router.push({query:{...route.query,record:id}})
- await focusTrade()
 }
 async function saved(id:number|undefined,day:string){
  const origin=page.value
@@ -158,7 +153,6 @@ async function saved(id:number|undefined,day:string){
  message.value=id?'成交 #'+id+' 已保存。':'流水已保存。'
  if(later&&cutoff.value===day)message.value+='估值日已从 '+previous+' 切换至成交日 '+day+'。'
  await refresh()
- if(origin!=='detail')await focusTrade()
 }
 function goBack(){
  const back=window.history.state?.back
@@ -220,7 +214,7 @@ async function exportList(view:'watch'|'held'|'cash'){
    message.value=view==='cash'?'现金收支明细已导出。':'当前股票列表已导出。'
  }catch(e){exportError.value=(e as Error).message}finally{exporting.value=false}
 }
-function begin(){editing.value=true;message.value='';nextTick(()=>document.querySelector<HTMLElement>('#stock-kind')?.focus())}
+function begin(){editing.value=true;message.value=''}
 </script>
 <template>
 <section class="stock-workspace">

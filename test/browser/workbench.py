@@ -5,6 +5,7 @@ import tempfile
 import threading
 from datetime import datetime
 from pathlib import Path
+from outcome import verified
 from playwright.sync_api import sync_playwright, expect
 from mywellife.app import Account, create_server
 from mywellife.task_api import BEIJING
@@ -30,6 +31,7 @@ def capture(page, label):
         Path(path).mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(Path(path) / (label + '.png')), full_page=True)
 
+@verified
 def check_login_and_plan(page, base, secret):
     page.goto(base + 'daily-plan/')
     page.fill('#username', 'fixture')
@@ -52,6 +54,7 @@ def check_login_and_plan(page, base, secret):
     expect(remove).to_be_enabled()
 
 
+@verified
 def check_dashboard(page, base):
     page.goto(base + 'app/')
     expect(page.get_by_role('heading', name='总驾驶舱')).to_be_visible()
@@ -68,14 +71,19 @@ def check_dashboard(page, base):
     capture(page, 'dashboard')
     progress=page.locator('.home-metrics .summary-card').first.locator('strong')
     expect(progress).to_have_text('0 / 6')
+    rocks = page.get_by_role('link', name='今日大石头', exact=False).locator('strong')
+    before = rocks.inner_text()
+    assert int(before.strip().removesuffix('项')) > 0
     page.get_by_role('button', name='完成：梳理本周项目里程碑', exact=True).click()
     expect(page.get_by_text('已保存，已重新读取实际计划。')).to_be_visible()
     expect(progress).to_have_text('1 / 6')
+    expect(rocks).to_have_text(before)
     expect(page.get_by_role('link', name='今日大石头', exact=False)).to_contain_text('已完成 1 项')
     page.reload()
     page.get_by_role('button', name='已完成', exact=True).click()
     page.get_by_role('button', name='撤销完成：梳理本周项目里程碑', exact=True).click()
     expect(page.get_by_text('今天还没有已完成任务。')).to_be_visible()
+    expect(rocks).to_have_text(before)
     expect(progress).to_have_text('0 / 6')
     page.goto(base + 'app/daily-plan/')
     expect(page.locator('#content .task-title').first).to_be_visible()
@@ -88,6 +96,7 @@ def check_dashboard(page, base):
     page.set_viewport_size({'width':1440,'height':1040})
 
 
+@verified
 def check_workspaces(page, base):
     page.goto(base+'app/tasks/')
     page.get_by_role('button', name='更多栏目').click(timeout=1500)
@@ -109,6 +118,7 @@ def check_workspaces(page, base):
     expect(page.locator('#summary-time')).to_be_visible()
 
 
+@verified
 def check_stock_filters(page, base):
     page.goto(base+'app/stock/trades/?cutoff=2026-12-15&start=2026-12-01&kind=buy')
     expect(page.locator('#export-start')).to_have_value('2026-12-01')
@@ -122,6 +132,7 @@ def check_stock_filters(page, base):
     expect(page.locator('#export-start')).not_to_be_visible()
 
 
+@verified
 def check_model_changes(page, base):
     page.goto(base+'app/settings/ai/')
     page.get_by_role('button',name='新增模型',exact=True).click(timeout=1600)
@@ -167,6 +178,7 @@ def check_model_changes(page, base):
     expect(page.get_by_role('button',name='编辑 新备用配置')).to_be_visible()
 
 
+@verified
 def check_read_recovery(page, base):
     page.goto(base+'app/daily-plan/?focus=rocks')
     page.get_by_role('button',name='清除筛选').click()
@@ -211,6 +223,7 @@ def check_read_recovery(page, base):
     expect(page.get_by_role('heading',name='页面未找到')).to_be_visible()
 
 
+@verified
 def check_failed_reads(page, base):
     def fail_read(route):
         route.fulfill(status=503, json={'error': '读取失败'})
@@ -237,6 +250,7 @@ def check_failed_reads(page, base):
     expect(page.get_by_text('一次提交只应有一条记录', exact=True)).to_have_count(1)
 
 
+@verified
 def check_responsive(page, base):
     sizes=(1440,768,390,320)
     pages={'':'今日主要任务','daily-plan/':'候选任务','tasks/':'全部任务','goals/':'周 / 月目标',

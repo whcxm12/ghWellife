@@ -1,0 +1,61 @@
+import ts from '@typescript-eslint/parser'
+import vue from 'vue-eslint-parser'
+
+function property(node) {
+  return node.computed ? node.property?.value : node.property?.name
+}
+
+function boundaries(context) {
+  const isVue = context.filename.endsWith('.vue')
+  const isTransport = context.filename.replaceAll('\\', '/').endsWith('/src/api.ts')
+  const report = (node, message) => context.report({ node, message })
+  const listeners = {
+    CallExpression(node) {
+      const callee = node.callee
+      const method = callee.type === 'MemberExpression' ? property(callee) : callee.name
+      if (method === 'fetch' && !(isTransport && context.sourceCode.getAncestors(node)
+        .some(parent => parent.type === 'FunctionDeclaration' && parent.id?.name === 'transport'))) {
+        report(node, '请使用 api.ts 的请求封装')
+      }
+      if (method === 'XMLHttpRequest') report(node, '禁止直接发送 XMLHttpRequest')
+      if (isVue && ['querySelector', 'querySelectorAll', 'getElementById', 'getElementsByClassName',
+        'createElement', 'insertAdjacentHTML', 'getElementsByTagName', 'appendChild', 'removeChild',
+        'replaceChildren', 'replaceChild', 'insertBefore', 'getElementsByName'].includes(method)) {
+        report(node, '组件内使用 Vue 引用和响应式渲染')
+      }
+    },
+    NewExpression(node) {
+      if ((node.callee.name ?? property(node.callee)) === 'XMLHttpRequest') {
+        report(node, '禁止直接创建 XMLHttpRequest')
+      }
+    },
+    MemberExpression(node) {
+      if (property(node) === 'log' && (node.object.name === 'console' ||
+        (node.object.type === 'MemberExpression' && property(node.object) === 'console'))) {
+        report(node, '请移除调试日志')
+      }
+    },
+    AssignmentExpression(node) {
+      if (isVue && node.left.type === 'MemberExpression' &&
+        ['innerHTML', 'outerHTML', 'textContent', 'innerText'].includes(property(node.left))) {
+        report(node, '组件内使用 Vue 响应式渲染')
+      }
+    },
+  }
+  const services = context.sourceCode.parserServices
+  return isVue ? services.defineTemplateBodyVisitor(listeners, listeners) : listeners
+}
+
+export default [{
+  files: ['{src,public}/**/*.{js,ts,vue}'],
+  languageOptions: { parser: ts },
+  plugins: { quality: { rules: { boundaries: { create: boundaries } } } },
+  rules: {
+    'quality/boundaries': 'error',
+    'max-lines': ['error', 500],
+    'max-lines-per-function': ['error', 80],
+  },
+}, {
+  files: ['{src,public}/**/*.vue'],
+  languageOptions: { parser: vue, parserOptions: { parser: ts, sourceType: 'module' } },
+}]

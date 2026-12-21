@@ -1,0 +1,177 @@
+"""Stock drill-down, imports, bookmarks and browser history on desktop and mobile."""
+
+import re
+from urllib.parse import parse_qs, urlsplit
+
+from outcome import verified
+from playwright.sync_api import expect
+
+from mywellife.xlsx import workbook
+from stock_flow import run_stock_scenarios
+
+
+@verified
+def check_receipt_links(stock):
+    page = stock.page
+    receipt = page.locator('.batch-receipt')
+    for label in ['买入', '转入', '股息入账']:
+        row = receipt.get_by_role('link', name=re.compile('^' + label))
+        record_number = re.search(r'#\d+', row.inner_text()).group()
+        row.click()
+        expect(page.locator('.stock-selected h2')).to_contain_text(record_number + ' ' + label)
+        stock.button('返回').click()
+        expect(receipt).to_contain_text('本次已导入 3 行')
+    page.reload()
+    expect(receipt).to_contain_text('股票成交 第 2 行')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+
+
+@verified
+def check_bookmark_returns(stock):
+    page, ledger, base = stock.page, stock.ledger, stock.base
+    ledger.add_watchlist('SH', '600004', '自选示例', actor='fixture')
+    dividend = next(r['id'] for r in ledger.snapshot()['records'] if r['kind'] == 'dividend')
+    bookmarks = [
+        ('stock/funds/?record=' + str(dividend), 'stock/funds/', 'equity'),
+        ('stock/funds/?record=1', 'stock/funds/', 'funding'),
+        ('stock/trades/?record=2', 'stock/trades/', None),
+        ('stock/positions/SH600004/?', 'stock/positions/', 'watch'),
+        ('stock/positions/SH600001/?', 'stock/positions/', None),
+    ]
+    for entry, path, tab in bookmarks:
+        direct = page.context.new_page()
+        try:
+            direct.goto(base + 'app/' + entry + ('&' if 'record=' in entry else '') + 'cutoff=2025-06-30')
+            direct.get_by_role('button', name='返回', exact=True).click()
+            expect(direct).to_have_url(re.compile('/app/' + path + r'\?'))
+            direct.wait_for_function("!new URLSearchParams(location.search).has('record')")
+            query = parse_qs(urlsplit(direct.url).query)
+            assert query.get('cutoff') == ['2025-06-30'] and 'record' not in query
+            assert query.get('tab') == ([tab] if tab else None)
+        finally:
+            direct.close()
+
+
+@verified
+def check_workbook_replacement(stock):
+    page = stock.page
+    headers = stock.ledger.workbook_headers()
+    receipt = page.locator('.batch-receipt')
+    stock.go('数据管理')
+    page.get_by_text('上传、逐表预览与补齐', exact=True).click()
+    replacement = workbook({'资金': [headers['资金'], ['转入', '123', '2025-08-01T09:00:00', '', '', '']]})
+
+    def set_workbook(name):
+        page.locator('#stock-workbook-file').set_input_files({'name': name, 'mimeType': 'application/octet-stream', 'buffer': replacement})
+
+    set_workbook('preview.xlsx')
+    check = page.get_by_label('选择 资金 第2行')
+    check.check()
+    set_workbook('replace.xlsx')
+    stock.button('替换文件').click()
+    expect(check).not_to_be_checked()
+    expect(page.locator('.stock-import')).to_contain_text('replace.xlsx')
+    check.check()
+    stock.button('清除预览').click()
+    page.get_by_role('dialog').get_by_role('button', name='清除预览').click()
+    expect(page.get_by_role('heading', name='导入预览（尚未入账）')).to_have_count(0)
+    check_bookmark_returns(stock)
+
+    set_workbook('pending.xlsx')
+    check.check()
+    pending = []
+    page.route('**/stock/workbook-confirm', lambda route: pending.append(route), times=1)
+    with page.expect_request('**/stock/workbook-confirm'):
+        stock.button('确认导入所选 1 行').click()
+    stock.go('持仓与自选')
+    with page.expect_response('**/stock/workbook-confirm'):
+        pending.pop().continue_()
+    expect(page.get_by_role('heading', level=1)).to_have_text('持仓与自选')
+    stock.go('数据管理')
+    page.get_by_role('link', name='查看最近一次入账明细').click()
+    expect(receipt).to_contain_text('123 元')
+    page.reload()
+    expect(receipt).to_contain_text('本次已导入 1 行')
+
+
+@verified
+def check_quote_preview(stock):
+    page, ledger = stock.page, stock.ledger
+    stock.go('数据管理')
+    stock.button('日 K 行情').click()
+    page.get_by_text('导入不复权日K', exact=True).click()
+    quote_rows = [['SH', '600002', '缺价样例', day, '9', '9', '9', '9', '100'] for day in ['2025-08-04', '2025-08-05']]
+    quote_file = {'name': 'two-quotes.xlsx', 'mimeType': 'application/octet-stream',
+                'buffer': workbook({'日K': [ledger.daily_bar_headers(), *quote_rows]})}
+    page.locator('#daily-file').set_input_files(quote_file)
+    quote_checks = page.locator('.quote-import input[type=checkbox]')
+    quote_checks.last.uncheck()
+    stock.go('持仓与自选')
+    stock.go('数据管理')
+    expect(quote_checks.first).to_be_checked()
+    expect(quote_checks.last).not_to_be_checked()
+    page.locator('#daily-file').set_input_files(quote_file)
+    expect(stock.button('保留预览')).to_be_focused()
+    stock.button('保留预览').click()
+    stock.button('清除行情预览').click()
+    stock.button('保留预览').click()
+    expect(quote_checks.last).not_to_be_checked()
+    stock.button('确认所选 1 行').click()
+    expect(page.locator('.quote-import')).to_contain_text('日K已导入')
+    imported = {r['date'] for r in ledger.snapshot()['daily_bars']}
+    assert '2025-08-04' in imported and '2025-08-05' not in imported
+
+
+@verified
+def check_cutoff_history(stock):
+    page, base, width = stock.page, stock.base, stock.width
+    date = page.locator('#valuation-date')
+    if width == 1440:
+        stock.go('总驾驶舱')
+        expect(page.locator('#main-navigation nav').get_by_role('link', name='成交记录', exact=True)).to_be_visible()
+        stock.go('成交记录')
+        expect(page.get_by_role('heading', level=1)).to_have_text('成交记录')
+    page.goto(base + 'app/stock/positions/SH600001/?cutoff=2025-01-01')
+    stock.buy('2025-01-01', False)
+    expect(date).to_have_value('2025-01-01')
+    expect(page.locator('main')).to_contain_text('当前 10 股')
+    # The two history entries share a path. Only the valuation cutoff changes.
+    page.goto(base + 'app/stock/?cutoff=2025-01-31')
+    expect(date).to_have_value('2025-01-31')
+    stock.go('个人炒股系统')
+    expect(date).to_have_value('')
+    stock.button('记一笔成交').click()
+    page.locator('#stock-quantity').fill('37')
+    date.fill('2025-01-31')
+    stock.button('继续填写').click()
+    expect(date).to_have_value('')
+    expect(page).to_have_url(re.compile(r'/stock/$'))
+    expect(page.locator('#stock-quantity')).to_have_value('37')
+    page.evaluate('history.back()')
+    expect(stock.button('继续填写')).to_be_focused()
+    stock.button('继续填写').click()
+    expect(date).to_have_value('')
+    expect(page.locator('#stock-quantity')).to_have_value('37')
+
+    page.evaluate('history.back()')
+    stock.button('放弃修改').click()
+    expect(date).to_have_value('2025-01-31')
+    expect(page.locator('.stock-form')).to_have_count(0)
+
+    page.go_forward()
+    expect(date).to_have_value('')
+    stock.button('记一笔成交').click()
+    page.evaluate('history.back()')
+    expect(date).to_have_value('2025-01-31')
+    expect(page.locator('dialog[open], .stock-form')).to_have_count(0)
+
+
+def check_navigation(stock):
+    check_receipt_links(stock)
+    check_workbook_replacement(stock)
+    check_quote_preview(stock)
+    check_cutoff_history(stock)
+
+
+if __name__ == '__main__':
+    run_stock_scenarios((1440, 390, 320), check_navigation)

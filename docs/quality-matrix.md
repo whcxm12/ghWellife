@@ -1,0 +1,38 @@
+# MyWellife 前端需求与验收追踪矩阵
+
+以[页面 SRS](01-需求与规划/MyWellife前端优化-SRS需求规格说明书-V1.0.md) §3.3–3.5、§4–5 和 §8.3 为准。P 为页面，R 为验收规则，工单号对应原 A 方案的 01 导航、02 工作台、03 任务、04 目标总结、05 股票、06 设置和 07 全站复验。一个条件可覆盖多个页面。用例列用空格分隔，全部成功才满足本行。机器检查矩阵时按连续编号读取，追加新条件沿用格式。
+
+|条件|页面|规则|工单|操作与可观察结果|用例|
+|---|---|---|---|---|---|
+|AC-01|P01 P14|R1|01|四档宽度各有八个接口匿名返回 401，登录恢复登记模块，伪造表单返回 403|authentication.check_access|
+|AC-02|P01 P02 P03|R1|01 02|旧书签登录后到今日计划，导航展开时定位当前项，Esc 关闭后焦点返回|workbench.check_login_and_plan workbench.check_dashboard|
+|AC-03|P02 P03|R2|02|完成重点任务后核对完成数与重点摘要，刷新、撤销并复核，移出和加入更新集合|workbench.check_dashboard workbench.check_login_and_plan|
+|AC-04|P03|R2|02|取消维护完成确认不改变任务，计划刷新失败可重读|workbench.check_login_and_plan|
+|AC-05|P02 P03 P04|R2 R3|02 03|触控完成及撤销，长中文内容和清空可选日期后的状态可重读|mobile.toggle_completion mobile.clear_dates|
+|AC-06|P04|R3|03|想法保存成功、读取失败后重试只保留一条，提交中重复触发也只写一次|recovery.idea network_failures.double_submit|
+|AC-07|P05|R3|04|周月目标关联可查询，目标保存后重读失败仍可恢复|test_feishu_goals.test_web_logs_undo_and_monthly_links_share_public_projection workbench.check_read_recovery|
+|AC-08|P06|R3|04|切日失败时禁止错日保存，恢复草稿并重读两天正文|recovery.summary workbench.check_failed_reads|
+|AC-09|P06|R3|04|定时执行、延迟返回及重启后仍以人工总结为准|test_business_boundaries.test_manual_summary_survives_job_delayed_result_and_restart|
+|AC-10|P02 P03|R2 R4|02 06|编辑或退回后刷新失败不虚报成功，重试后详情一致且审计各一条|recovery.task|
+|AC-11|P07|R4|06|取消退回保留变更，确认后恢复，冲突返回 409，模型密钥不被回退|workbench.check_model_changes test_feishu_models.test_public_edit_audit_and_restart_undo_preserve_credential|
+|AC-12|P05 P06|R4|04 06|目标和总结退回后重启保留结果，存在后续依赖时拒绝|test_feishu_goals.test_progress_and_summary_undo_survive_restart_and_reject_dependencies|
+|AC-13|P06 P08|R1|04 05|已有数据时模拟拒绝访问，隐藏旧正文或金额，禁止继续操作|recovery.denied_summary recovery.denied_stock|
+|AC-14|P04 P06|R1 R3|03 04|防伪校验失败后保留当前表单输入，禁止误报已保存|permissions.summary_csrf permissions.task_csrf permissions.idea_csrf|
+|AC-15|P10 P13|R1|05|拒绝后隐藏历史详情和选中记录，迟到的拒绝不覆盖新响应，跨页拒绝不丢导入草稿|permissions.denied_history permissions.denied_trades permissions.late_denial permissions.import_draft|
+|AC-16|P08 P10|R5|05|两入口补录早于、等于、晚于估值日的成交，保留原截止日或切日提示|recovery.stock|
+|AC-17|P08 P09 P10|R5|05|核对持仓、自选与个股下钻，历史切换、草稿返回与放弃路径|stock_flow.check_positions_and_watchlist stock_navigation.check_cutoff_history stock_navigation.check_bookmark_returns|
+|AC-18|P02 P10 P11|R5|02 05|从总驾驶舱打开资金明细，定位成交，手机焦点抵达选中记录，历史范围与导出相符，筛选可重置|stock_flow.check_cash_history workbench.check_stock_filters|
+|AC-19|P11 P12|R5|05|资金明细和盈亏区间导出与查询一致|stock_flow.check_funds_and_profit|
+|AC-20|P09 P12 P13|R5 R6|05|缺价补行情回到来源范围重算，预览确认和返回受保护|stock_flow.check_valuation_and_missing_quotes stock_flow.check_pending_quote_confirmation stock_navigation.check_quote_preview|
+|AC-21|P10 P13|R6|05|只有昨日等历史成交可逐笔确认理由例外，当日拒绝，失败不改余额|test_business_boundaries.test_only_confirmed_historical_reason_can_be_omitted test_business_boundaries.test_mixed_buy_sell_needs_confirmation_for_each_historical_row|
+|AC-22|P13|R6|05|混合表验证失败整批不入账，修复或替换文件后再确认|test_stock_import.test_cross_sheet_batch_repairs_and_atomic_confirmation stock_navigation.check_workbook_replacement|
+|AC-23|P13|R6|05|回执仅重读，成交、资金、权益独立分组并可下钻，其他刷新失败不串页|stock_flow.check_import_and_receipt stock_navigation.check_receipt_links receipt.check_receipt_and_audit|
+|AC-24|P07 P13|R4 R6|05 06|失败操作有中文说明，新审计和公开结果不含临时预览编号，旧记录展示脱敏|receipt.check_receipt_and_audit test_stock_import.test_legacy_import_identifiers_never_reappear_in_history_or_reports test_business_boundaries.test_only_confirmed_historical_reason_can_be_omitted|
+|AC-25|P10 P13|R6|05|更正可追溯，冲突被拒且原有结果保留|stock_flow.check_trade_drafts_and_correction test_stock_history.test_funding_distribution_repo_and_bar_history_conflicts|
+|AC-26|P01 P04 P05|R1 R3|01 03 04|未知页面显示 404，栏目搜索可重置，登记入口由书签恢复|workbench.check_read_recovery workbench.check_workspaces|
+|AC-27|P04|R3|03|读取超时或 500 后只读重试恢复任务列表|network_failures.read_retry|
+|AC-28|P01 P14|R1|07|12 个工作区四档宽度无整页横向溢出，登录与登记模块另查|workbench.check_responsive authentication.check_access|
+
+## 使用边界
+
+执行[质量检查](quality.md)生成逐行证据。表中列举第一阶段关键业务行为，不以页面出现过代替所有交互覆盖。视觉、读屏、真实设备及生产验证另列，未运行的项目不能据此标记通过。

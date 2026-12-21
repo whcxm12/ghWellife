@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import {computed,reactive,ref} from 'vue'
+// 成交与资金录入。通过原生标签聚焦其中的选择控件。
+import {computed,onMounted,reactive,ref} from 'vue'
 import {kinds} from './stock-types'
 import {request} from './api'
 import {basePath} from './main'
@@ -10,6 +11,8 @@ const form=reactive({kind:props.allowed[0],amount:'',occurred_at:'',exchange:pro
 const initial=JSON.stringify(form)
 const dirty=computed(()=>JSON.stringify(form)!==initial)
 defineExpose({dirty,busy})
+const kindLabel=ref<HTMLLabelElement>()
+onMounted(()=>kindLabel.value?.control?.focus())
 const isTrade=computed(()=>['buy','sell'].includes(form.kind))
 const isDistribution=computed(()=>['dividend','dividend_tax','bonus_shares'].includes(form.kind))
 async function save(){if(busy.value)return;busy.value=true;error.value='';try{
@@ -24,7 +27,7 @@ async function save(){if(busy.value)return;busy.value=true;error.value='';try{
 <template><a-card :title="isTrade?'记一笔成交':'新增流水'">
 <a-alert v-if="error" type="error" role="alert">{{error}}</a-alert>
 <form @submit.prevent="save" class="stock-form">
- <label for="stock-kind">记录类型<a-select id="stock-kind" v-model="form.kind"><a-option v-for="kind in allowed" :key="kind" :value="kind">{{kinds[kind]}}</a-option></a-select></label>
+ <label ref="kindLabel">记录类型<a-select id="stock-kind" @click.prevent v-model="form.kind"><a-option v-for="kind in allowed" :key="kind" :value="kind">{{kinds[kind]}}</a-option></a-select></label>
  <label for="stock-time">实际发生时间（北京时间，必填时分秒）<a-input :input-attrs="{id:'stock-time'}" v-model="form.occurred_at" placeholder="2026-12-01T09:30:00"/></label>
  <a-checkbox v-model="form.same_time_order_confirmed">已核对券商顺序：本条排在已有同秒记录之后（仅同秒时需确认）</a-checkbox>
  <label v-if="!isTrade && form.kind!=='bonus_shares'" for="stock-amount">资金金额（元）<a-input :input-attrs="{id:'stock-amount'}" v-model="form.amount" inputmode="decimal" placeholder="例如 5000.00"/></label>

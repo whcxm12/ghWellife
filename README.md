@@ -32,6 +32,8 @@ python3 -m mywellife --host 127.0.0.1 --port 8000 --base-path mywellife
 
 ## 开发和测试
 
+从仓库根目录运行 `python -B scripts/quality.py` 进行整体验证。首次运行请先阅读[前端质量检查](docs/quality.md)。[需求与验收追踪矩阵](docs/quality-matrix.md)列出每条关键行为对应的实际用例。
+
 从项目根目录运行 Python 测试。前端构建和集成测试建议使用 Node.js 24。
 
 ```bash
