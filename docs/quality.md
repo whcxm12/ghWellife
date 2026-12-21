@@ -10,6 +10,8 @@ python -B scripts/quality.py
 
 已有兼容 Chromium 或 Chrome 时，可通过环境变量 CHROMIUM_PATH 指定浏览器可执行文件。不要启用 Python 的优化模式。完整检查在临时目录按锁文件安装前端依赖，需要 npm 缓存或网络。应用本身仍使用仓库内的静态资源。
 
+[性能与兼容性专项](frontend-validation.md)说明如何采集性能基线、复验不同浏览器及记录真机结果。资源体积和跨平台误报防护纳入单元检查。多浏览器与计时按专项运行，不由常规结果推断。
+
 ## 结果怎么读
 
 - 运行 `python -B scripts/preflight.py` 可提前检查工具和前端输入。完整检查内置同一预检，具体要求和失败处理见[交付流程](delivery.md)。

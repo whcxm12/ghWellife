@@ -23,7 +23,7 @@ class TestHandler(AppRequestHandler):
 
 
 @contextmanager
-def local_app(*, acceptance=False):
+def local_app(*, acceptance=False, engine='chromium'):
     if not __debug__:
         raise RuntimeError("Run browser tests with assertions enabled")
     secret = secrets.token_urlsafe(28)
@@ -35,7 +35,14 @@ def local_app(*, acceptance=False):
                            base_path=prefix, data_file=data, business_modules=modules,
                            request_handler=TestHandler) as server:
             base = f'http://127.0.0.1:{server.server_port}{prefix}'
-            browser = playwright.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+            if engine == 'chromium':
+                browser = playwright.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+            elif engine == 'edge':
+                browser = playwright.chromium.launch(channel='msedge')
+            elif engine in ('firefox', 'webkit'):
+                browser = getattr(playwright, engine).launch()
+            else:
+                raise ValueError('Unsupported browser')
             try:
                 thread = threading.Thread(target=server.serve_forever, daemon=True)
                 thread.start()

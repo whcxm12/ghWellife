@@ -1,6 +1,23 @@
 import { createApp } from 'vue'
-import ArcoVue from '@arco-design/web-vue'
-import '@arco-design/web-vue/dist/arco.css'
+import {
+  Alert, Button, Card, Checkbox, Drawer, Empty, Input, Modal,
+  Popconfirm, Progress, Select, Space, Steps, Tag, Textarea,
+} from '@arco-design/web-vue'
+import '@arco-design/web-vue/es/alert/style/css.js'
+import '@arco-design/web-vue/es/button/style/css.js'
+import '@arco-design/web-vue/es/card/style/css.js'
+import '@arco-design/web-vue/es/checkbox/style/css.js'
+import '@arco-design/web-vue/es/drawer/style/css.js'
+import '@arco-design/web-vue/es/empty/style/css.js'
+import '@arco-design/web-vue/es/input/style/css.js'
+import '@arco-design/web-vue/es/modal/style/css.js'
+import '@arco-design/web-vue/es/popconfirm/style/css.js'
+import '@arco-design/web-vue/es/progress/style/css.js'
+import '@arco-design/web-vue/es/select/style/css.js'
+import '@arco-design/web-vue/es/space/style/css.js'
+import '@arco-design/web-vue/es/steps/style/css.js'
+import '@arco-design/web-vue/es/tag/style/css.js'
+import '@arco-design/web-vue/es/textarea/style/css.js'
 import './theme.css'
 import './workbench.css'
 import App from './App.vue'
@@ -40,7 +57,13 @@ export const router = createRouter({
 })
 async function mountApplication() {
   const initialSession = await request<Session>(basePath, 'session').catch(() => null)
-  const app = createApp(App, { initialSession }).use(ArcoVue).use(router)
+  const app = createApp(App, { initialSession })
+  // Input, Select and Steps register their password, option and step children.
+  for (const component of [
+    Alert, Button, Card, Checkbox, Drawer, Empty, Input, Modal,
+    Popconfirm, Progress, Select, Space, Steps, Tag, Textarea,
+  ]) app.use(component)
+  app.use(router)
   await router.isReady()
   app.mount('#app')
 }
