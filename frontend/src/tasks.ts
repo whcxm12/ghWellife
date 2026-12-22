@@ -1,5 +1,5 @@
 export interface Tag {revision:number;id:number;name:string;color:string;order:number;active:boolean}
-export interface Task {
+export interface Task {converted_project?:number;prior_completion?:string;
  estimate_minutes:number|null;total_minutes:number|null;today_minutes:number|null;effort:{day:string;minutes:number;note:string}[];
  completion_note:string;resume_date:string;postponements:{old_plan:string;old_due:string;planned_date:string;due_at:string}[];
  tag_ids:number[];goal_ids:number[];linked_projects:number[];created_at:string;completed_at:string;weight:number;entry:string;
@@ -14,7 +14,7 @@ export const statusLabel:Record<string,string>={todo:'待办',in_progress:'进�
 export function taskSource(t:Task){
  return t.entry||(t.maintenance_rule_id?'maintenance':t.source_idea_id?'idea':'unknown')
 }
-export const sources:Record<string,string>={project:'项目',goal:'目标',tasks:'任务列表',today:'今日计划',maintenance:'维护规则',idea:'想法',unknown:'未记录'}
+export const sources:Record<string,string>={project:'项目',goal:'目标',conversion:'项目转换',tasks:'任务列表',today:'今日计划',maintenance:'维护规则',idea:'想法',unknown:'未记录'}
 export function sourceLabel(t:Task,projects:Project[]){
  return t.entry==='project'?'项目 · '+(projects.find(p=>p.id===t.context_project_id)?.title||'原项目'):sources[taskSource(t)]
 }

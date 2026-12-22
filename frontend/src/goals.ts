@@ -1,7 +1,8 @@
 import {request} from './api'
 import {basePath} from './main'
 export interface GoalAuditEvent {id:string;at:string;operation:string;platform:string;object_type:string;object_id:string|number;changed_fields:string[];undo_of:string|null}
-export interface Goal {project_ids:number[];indicator?:{unit:string;direction:string;baseline:string;increment:string;source:string;registered?:string;from_goal?:number};percent?:number|null;start:string;end:string;done:boolean|null;parent_goal_id:number|null;id:number;period_type:string;period:string;title:string;completion_criterion:string;kind:string;target_value:string;actual_value:string;achieved:boolean;monthly_goal_id:number|null;task_ids:number[];progress:string}
+type Progress={done:number;count:number;percent:number|null}
+export interface Goal {whole?:Progress;execution?:Progress;available?:number[];included?:number[];covered?:number[];pending?:number[];scope?:{increment?:number;mode?:string;tasks?:number[];projects?:number[]};project_ids:number[];indicator?:{unit:string;direction:string;baseline:string;increment:string;source:string;registered?:string;from_goal?:number};percent?:number|null;start:string;end:string;done:boolean|null;parent_goal_id:number|null;id:number;period_type:string;period:string;title:string;completion_criterion:string;kind:string;target_value:string;actual_value:string;achieved:boolean;monthly_goal_id:number|null;task_ids:number[];progress:string}
 export interface GoalTask {project_id:number|null;id:number;title:string;status:string}
 export interface Model {id:number;name:string}
 export interface Draft {version:string;status:string;title:string;completion_criterion:string;kind:string;target_value:string;period:string;period_type:string;model_name:string;proposed_tasks:{title:string;planned_date:string;due_at:string}[];task_changes:{task_id:number;status?:string;planned_date?:string;due_at?:string}[]}

@@ -5,7 +5,7 @@ import hashlib
 import json
 from .audit import make_event
 
-GOAL_RECOVERY_FIELDS = ('id','period_type','period','title','completion_criterion','kind','target_value','actual_value','indicator','achieved','monthly_goal_id','parent_goal_id','task_ids','project_ids','progress_updated_at')
+GOAL_RECOVERY_FIELDS = ('id','period_type','period','title','completion_criterion','kind','target_value','actual_value','indicator','achieved','monthly_goal_id','parent_goal_id','task_ids','scope','project_ids','progress_updated_at')
 STATE_RECOVERY_FIELDS = ('status','source','model_name')
 
 def recovery_value(key, value):

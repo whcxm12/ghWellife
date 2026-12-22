@@ -2,7 +2,7 @@ from copy import deepcopy
 from contextlib import contextmanager
 from .audit import make_event
 from .goal_audit import audited, undo_goal_edit
-from .goal_periods import BEIJING, validated_parent
+from .goal_periods import BEIJING, validated_parent, goal_view
 from .task_audit import journal
 from .task_tags import TaskTags
 from .task_lifecycle import TaskLifecycle
@@ -11,6 +11,8 @@ from .effort import Effort, validate_minutes
 from .ideas import Ideas
 from .task_bulk import TaskBulk
 from .goal_work import GoalWork
+from .goal_scope import Scope
+from .work_archive import WorkArchive
 from .project_state import reconcile, guarded, blockers, members
 from .plan_history import plan_history
 from .project_tree import project_fields, tree_version, progress
@@ -69,7 +71,7 @@ class StaleTaskError(ValueError):
     pass
 
 
-class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBulk, GoalWork):
+class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBulk, GoalWork, Scope, WorkArchive):
     def __init__(self, data_file=None):
         self.data_file = (
             Path(data_file)
@@ -331,7 +333,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
         return project
 
     def list_projects(self):
-        return tuple(self.data["projects"])
+        return tuple(p for p in self.data["projects"] if not p.get('deleted_at'))
 
     def get_project(self, project_id):
         for project in self.data["projects"]:
@@ -543,7 +545,8 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
             datetime.strptime(due_at, "%Y-%m-%dT%H:%M")
         if project_id is not None:
             try:
-                self.get_project(project_id)
+                if self.get_project(project_id).get('deleted_at'):
+                    raise ValueError('Project deleted')
             except KeyError:
                 raise ValueError("Project does not exist") from None
         return dict(title=title, description=description, project_id=project_id,
@@ -1023,6 +1026,11 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
         if goal.get('indicator'):
             return indicators.measure(goal, today or datetime.now(BEIJING).date().isoformat())['progress']
         if goal["kind"] == "qualitative":
+            if goal.get('project_ids') or goal.get('scope') or goal.get('task_ids'):
+                day=today or datetime.now(BEIJING).date().isoformat()
+                period=goal_view(goal)
+                if period['start']<=day<=period['end']:
+                    return self.scope_progress(goal)['progress']
             return "已达成" if goal["achieved"] else "未达成"
         actual_value = goal["actual_value"]
         target_value = goal["target_value"]
@@ -1377,6 +1385,8 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
         if not rule_id or (not rule.get('next_due_date') and rule.get('first_due_date') != self.get_maintenance_rule(rule_id).get('first_due_date')):
             maintenance_schedule.require_future(rule, now)
         if rule_id:
+            if fields.get('sync'):
+                maintenance_schedule.synchronization(self,rule,True,fields.get('sync_version',''))
             self.get_maintenance_rule(rule_id).update(rule)
             rule = self.get_maintenance_rule(rule_id)
         else:
@@ -1389,7 +1399,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
 
     @journal('generate_maintenance_tasks', automatic=True)
     def generate_maintenance_tasks(self, now):
-        return maintenance_schedule.generate(self, self.data["maintenance_rules"], now)
+        return maintenance_schedule.generate(self, self.data["maintenance_rules"], now, automatic=True)
 
     @staticmethod
     def is_task_eligible_for_daily_plan(task, plan_date):

@@ -37,16 +37,20 @@ def project_fields(projects, ident, title, *, purpose='', description='', expect
     return dict(fields, parent_project_id=parent_project_id)
 
 
-def progress(data, root):
+def progress(data,root):
+    return summary(resolve(data,[root],[])[1])
+
+
+def resolve(data,roots,direct):
     """Resolve each task once, preferring ownership over every linked path."""
     projects = {p['id']: p for p in data['projects']}
     children = {}
     for p in projects.values():
         children.setdefault(p.get('parent_project_id'), []).append(p['id'])
-    scope, pending, links = set(), [root], {}
+    scope, pending, links = set(), list(roots), {}
     while pending:
         ident = pending.pop()
-        if ident in scope or projects[ident]['status']=='cancelled':
+        if ident not in projects or projects[ident].get('deleted_at') or ident in scope or projects[ident]['status']=='cancelled':
             continue
         scope.add(ident)
         pending.extend(children.get(ident, ()))
@@ -60,11 +64,15 @@ def progress(data, root):
             continue
         weight = task.get('weight') or 1
         key = task['id']
-        if task.get('project_id') not in scope:
+        if task.get('project_id') not in scope and key not in direct:
             if key not in links:
                 continue
             weight = max(value or weight for value in links[key])
         items[key] = (weight, task['status']=='done')
+    return scope,items
+
+
+def summary(items):
     total = sum(w for w, _ in items.values())
     completed = [w for w, done in items.values() if done]
     return dict(count=len(items), done=len(completed), weight=total, done_weight=sum(completed),

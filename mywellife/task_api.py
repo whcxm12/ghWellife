@@ -15,7 +15,7 @@ class TaskAPIHandlerMixin:
         tm = self.task_management
         result = {key: task.get(key, '') for key in (
             'id', 'title', 'status', 'source_idea_id', 'created_at', 'planned_date',
-            'due_at', 'completed_at', 'value_basis', 'next_action', 'priority_override')}
+            'converted_project','prior_completion','due_at', 'completed_at', 'value_basis', 'next_action', 'priority_override')}
         result['goal_ids'] = [goal['id'] for goal in tm.list_goals() if task['id'] in goal['task_ids']]
         result['postponements']=[{k:entry.get(k,'') for k in ('at','old_plan','old_due','planned_date','due_at')}
                                  for entry in task.get('postponements',[])]

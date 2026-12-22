@@ -54,6 +54,10 @@
 |AC-48|P04.2|R3 R7|TM14|项目有效事项阻止结项、受影响上级与关联项目重开确认|task_planning.closure test_task_planning.test_closure_and_reopen_all_affected|
 |AC-49|P05 P04.1 P04.2|R3 R7|TM18|复用工作、嵌套取消、引用保留原树、组合确认与防环|task_planning.composition test_task_planning.test_goal_composition_reference_move_and_cycle test_task_planning.test_goal_reuse_and_bulk_operations|
 |AC-50|P04.4 P03|R3 R7|TM25|首次到期时刻、完成周期、跨期积压限制与恢复并发|task_planning.backlog test_task_planning.test_one_known_occurrence test_task_planning.test_backlog_across_restart test_task_planning.test_early_finish_and_plan_overrides|
+|AC-51|P04.2 P04.5|R3 R7|TM15|三种项目删除范围、归属保护、已删深链与按批恢复|task_recovery.recycle test_task_recovery.test_delete_modes_and_restore test_task_recovery.test_restore_preview_and_weighted_subset|
+|AC-52|P04.1 P04.2|R3 R7|TM16|双向转换预览、阻塞项、来源及历史保留|task_recovery.convert test_task_recovery.test_conversion_and_history|
+|AC-53|P05|R3 R7|TM19|整体和指定范围、任务完成联动、子项目确认与重新打开|task_recovery.outcome test_task_recovery.test_scope_and_outcome test_task_recovery.test_restore_preview_and_weighted_subset|
+|AC-54|P04.4|R3 R7|TM26|模板继承、时间边界、预览与个人字段保护、结项阻塞隔离|task_recovery.template test_task_recovery.test_template_inheritance_and_sync test_task_recovery.test_closed_template_does_not_block_other_rules|
 
 ## 使用边界
 

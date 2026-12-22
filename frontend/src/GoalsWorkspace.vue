@@ -2,6 +2,7 @@
 import {statusLabel} from './tasks'
 import GoalWork from './GoalWork.vue'
 import {emptyWork,workCount} from './goals'
+import GoalScope from './GoalScope.vue'
 import GoalList from './GoalList.vue'
 import {kinds,period,preference,parents,remember} from './period'
 import {useReceipt} from './use-receipt'
@@ -124,7 +125,8 @@ onMounted(loadWorkspace)
   <p v-if="selected.indicator.baseline">起点 {{selected.indicator.baseline}} · {{selected.indicator.registered?'从 '+selected.indicator.registered+' 登记日起算':selected.indicator.from_goal?'沿用上期目标 #'+selected.indicator.from_goal:'手动补录'}}</p>
   <progress v-if="selected.percent!=null" max="100" :value="Math.max(0,Math.min(100,selected.percent))" :aria-label="selected.indicator.direction==='limit'?'使用率':'完成度'"/>
  </template>
- <form @submit.prevent="selected.indicator?run('goal-actual',{id:selected.id,actual_value:String(actual),revision:data.revision},'进度已保存'):run('goals/progress',{id:selected.id,actual_value:String(actual),achieved},'进度已保存')"><h3>登记进度</h3><template v-if="selected.kind==='quantitative'"><label for="goal-actual">实际值</label><a-input :disabled="busy||verifying" v-model="actual" :input-attrs="{id:'goal-actual',inputmode:'decimal',required:true}"/></template><a-checkbox v-else v-model="achieved">确认已达成</a-checkbox><a-button html-type="submit" type="primary" :loading="busy" :disabled="verifying&&pendingAction!=='goal-actual'">{{verifying&&pendingAction==='goal-actual'?'核实保存结果':'保存进度'}}</a-button></form>
+ <GoalScope v-if="selected.execution" :key="selected.id" :goal="selected" :data="data" :csrf="csrf" :busy="busy" :checking="verifying" @save="payload=>run('goal-scope',payload,'本期范围已保存')" @refresh="loadWorkspace"/>
+ <form v-else @submit.prevent="selected.indicator?run('goal-actual',{id:selected.id,actual_value:String(actual),revision:data.revision},'进度已保存'):run('goals/progress',{id:selected.id,actual_value:String(actual),achieved},'进度已保存')"><h3>登记进度</h3><template v-if="selected.kind==='quantitative'"><label for="goal-actual">实际值</label><a-input :disabled="busy||verifying" v-model="actual" :input-attrs="{id:'goal-actual',inputmode:'decimal',required:true}"/></template><a-checkbox v-else v-model="achieved">确认已达成</a-checkbox><a-button html-type="submit" type="primary" :loading="busy" :disabled="verifying&&pendingAction!=='goal-actual'">{{verifying&&pendingAction==='goal-actual'?'核实保存结果':'保存进度'}}</a-button></form>
  <form @submit.prevent="run('goal-parent',{id:selected.id,parent_goal_id:parentId,revision:data.revision},'上级目标已保存')">
   <label>调整上级<select v-model="parentId" :disabled="busy||verifying"><option :value="null">独立目标</option><option v-for="g in parents(data.goals,selected)" :key="g.id" :value="g.id">{{g.period}} · {{g.title}}</option></select></label>
   <a-button html-type="submit" :loading="busy" :disabled="verifying&&pendingAction!=='goal-parent'">{{verifying&&pendingAction==='goal-parent'?'核实保存结果':'保存上级'}}</a-button></form>

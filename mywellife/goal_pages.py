@@ -34,7 +34,7 @@ class GoalPagesMixin:
                 if path.endswith('/goals'):
                     today=self.goal_now().date().isoformat()
                     result={'work_version':work_version(tm),'projects':[{k:p.get(k) for k in ('id','title','parent_project_id')} for p in tm.list_projects()],'revision':str(tm.data.get('goal_edit_revision',0)),'periods':tm.get_goal_period_context(self.goal_now()),'models':models,
-                        'goals':[{**{k:g[k] for k in GOAL_FIELDS},**goal_view(g),'project_ids':g.get('project_ids',[]),**(dict(indicator=g['indicator'],**measure(g,today)) if g.get('indicator') else {'progress':tm.get_dashboard_goal_status(g)})} for g in tm.list_goals()],
+                        'goals':[{**{k:g[k] for k in GOAL_FIELDS},'project_ids':g.get('project_ids',[]),**(dict(goal_view(g),indicator=g['indicator'],**measure(g,today)) if g.get('indicator') else tm.goal_projection(g,today))} for g in tm.list_goals()],
                         'tasks':[{k:t.get(k) for k in ('id','title','status','project_id')} for t in tm.list_tasks()], 'draft':draft_view(tm.get_goal_draft())}
                 else:
                     query=parse_qs(urlsplit(self.path).query,max_num_fields=2)

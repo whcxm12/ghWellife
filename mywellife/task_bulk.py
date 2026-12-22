@@ -1,5 +1,6 @@
 """Read-only batch plans and all-or-nothing application under the workspace lock."""
 from datetime import date,datetime,timedelta
+from uuid import uuid4
 import hashlib
 import json
 
@@ -101,6 +102,7 @@ class TaskBulk:
         view=self.batch_preview(now,ids,operation,value)
         if token!=view['token'] or not view['valid'] or (view['confirm'] and confirmed is not True):
             raise BatchChanged()
+        batch=uuid4().hex
         for row in view['valid']:
             i=row['id']
             task=self.get_task(i)
@@ -108,6 +110,7 @@ class TaskBulk:
                 self.include_today(task,now,value=='keep')
             elif operation=='delete':
                 self.delete_task(i,now.isoformat())
+                task['batch']=batch
             elif operation=='status':
                 self.transition(i,value,now,confirmed=confirmed)
             elif operation in ('important','urgent'):

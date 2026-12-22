@@ -2,6 +2,8 @@
 from calendar import monthrange
 from datetime import date, datetime, time, timedelta, timezone
 import re
+from copy import deepcopy
+from .rule_template import validate,instance,synchronization
 
 ZONE = timezone(timedelta(hours=8))
 EXPIRED = '已跳过，到期时间已过'
@@ -42,6 +44,8 @@ def candidate(tm, fields, rule_id=None):
     if type(limit) is not bool:
         raise ValueError('Invalid backlog setting')
     result['limit_backlog']=limit or kind=='completion_based'
+    if 'template' in fields or 'template' in result:
+        result['template']=validate(tm,fields.get('template',old.get('template')),result)
     if kind=='daily':
         return result
     if kind=='interval':
@@ -154,7 +158,7 @@ def occurrences(tm, rule, now, forecast=False):
             future += 1
             blocked=limited
         yield dict(generation=max(start,day-timedelta(days=rule['lead_days'])).isoformat(),
-                   planned_date=key, due_at=due, expired=expired, immediate=not expired and start<=now.date() and day<=window)
+                   planned_date=(day-timedelta(days=rule.get('template',{}).get('plan_lead',0))).isoformat(), due_at=due, expired=expired, immediate=not expired and start<=now.date() and day<=window)
 
 
 def require_future(rule, now):
@@ -173,16 +177,39 @@ def preview(tm, now, fields, rule_id=None):
         if not item['expired'] and len(rows)<5:
             rows.append(item)
         immediate += item['immediate']
-    return dict(rows=rows, immediate=immediate,backlog=backlog(tm,rule))
+    details=synchronization(tm,rule) if rule_id and fields.get('sync') else {}
+    return dict(rows=rows, immediate=immediate,backlog=backlog(tm,rule),**details)
 
 
-def generate(tm, rules, now):
+def project_block(tm,rule):
+    owner=rule.get('template',{}).get('project_id')
+    if not owner:return ''
+    projects={p['id']:p for p in tm.data['projects']}
+    pending=[owner]
+    seen=set()
+    while pending:
+        i=pending.pop()
+        if i in seen:continue
+        seen.add(i)
+        p=projects.get(i)
+        if not p or p.get('deleted_at'):return '模板所属项目已删除，请恢复项目或修改模板。'
+        if p['status']=='completed':return '项目已结项，请重开项目或修改模板。'
+        if p.get('parent_project_id'):pending.append(p['parent_project_id'])
+        pending.extend(q['id'] for q in projects.values() if not q.get('deleted_at') and i in q.get('references',[]))
+    return ''
+
+
+def generate(tm, rules, now, automatic=False):
     created = []
     for rule in rules:
         if rule.get('paused'):
             continue
+        if automatic and (message:=project_block(tm,rule)):
+            rule['project_block']=message
+            continue
+        rule.pop('project_block',None)
         for item in occurrences(tm, rule, now):
-            key = item['planned_date']
+            key = item['due_at'][:10]
             if item['expired']:
                 rule.setdefault('skipped',{})[key] = EXPIRED
                 continue
@@ -190,6 +217,9 @@ def generate(tm, rules, now):
                         source_idea_id=None, created_at=local(now).isoformat(),
                         maintenance_rule_id=rule['id'], maintenance_due_date=key,
                         planned_date=key, due_at=item['due_at'])
+            if rule.get('template'):
+                fields=instance(rule,key)
+                task.update(fields,template_snapshot=deepcopy(fields))
             if rule['frequency']=='completion_based':
                 task['cycle']=rule.get('cycle',0)
             tm.data['next_task_id'] += 1

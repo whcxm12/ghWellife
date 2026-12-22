@@ -1,7 +1,7 @@
 """Manual minutes are attributed to their own Beijing calendar dates."""
 from datetime import date
 from .task_audit import journal
-from .maintenance_schedule import local
+from .goal_periods import BEIJING
 
 
 def validate_minutes(value):
@@ -19,7 +19,7 @@ class Effort:
     @journal('log_effort')
     def log_effort(self,task_id,day,minutes,note,now):
         task=self.get_task(task_id)
-        when=local(now)
+        when=now.astimezone(BEIJING) if now.tzinfo else now.replace(tzinfo=BEIJING)
         if task.get('deleted_at') or date.fromisoformat(day).isoformat()!=day or day>when.date().isoformat():
             raise ValueError('Invalid effort day')
         if type(note) is not str or len(note)>10000:

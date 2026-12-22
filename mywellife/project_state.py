@@ -41,8 +41,8 @@ def guarded(fn):
 
 
 def graph(data):
-    projects={p['id']:p for p in data['projects']}
-    children={i:set(p.get('references',[])) for i,p in projects.items()}
+    projects={p['id']:p for p in data['projects'] if not p.get('deleted_at')}
+    children={i:set(p.get('references',[])) & projects.keys() for i,p in projects.items()}
     for i,p in projects.items():
         parent=p.get('parent_project_id')
         if parent in projects:
