@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 from .audit import audit_context
 from .task_api import BEIJING
 from .maintenance_schedule import preview
+from .task_lifecycle import completed_at
 from .task_management import QUADRANT_LABELS,StaleTaskError
 
 class TaskPagesHandlerMixin:
@@ -30,7 +31,8 @@ class TaskPagesHandlerMixin:
    project_fields=('id','title','purpose','expected_outcome','source_idea_id','status',
                    'description','parent_project_id','planned_start','planned_end')
    rule_fields=('start_date','end_date','origin','annual','id','title','frequency','day_of_month','lead_days','first_due_date','interval_days','next_due_date','paused')
-   result={'date':now.date().isoformat(),'ideas':[{'id':i['id'],'text':i['text']} for i in tm.list_ideas()],
+   result={'server_time':now.isoformat(),'date':now.date().isoformat(),'ideas':[{'id':i['id'],'text':i['text']} for i in tm.list_ideas()],
+    'task_filters':tm.data['task_filters'],'default_filter':tm.data['default_filter'],
     'tags':tm.list_tags(),'goal_names':{g['id']:g['title'] for g in tm.list_goals()},
     'tasks':[self.task_projection(t,now) for t in tasks],
     'deleted':[dict(self.task_projection(t,now),deleted_at=t.get('deleted_at','')) for t in deleted],
@@ -64,6 +66,10 @@ class TaskPagesHandlerMixin:
     'rule-edit':('id','title','day_of_month','lead_days','first_due_date','interval_days'),
     'rule-pause':('id',),'rule-next':('id','next_due_date')}
    project_fields=('title','purpose','description','expected_outcome','planned_start','planned_end','parent_project_id')
+   schemas['filter-save']=('name','query')
+   schemas['filter-manage']=('id','operation','name')
+   schemas['postpone']=('id','version','choice','custom','move_due')
+   schemas['transition']=('id','version','status','confirmed','actual','resume_date','note','following','create_next')
    schemas['project-link']=('id','task_id','counted','link_weight','remove','tree_version')
    schemas['project-create']=project_fields+('tree_version',)
    schemas['project-edit']=project_fields+('tree_version','id')
@@ -71,6 +77,7 @@ class TaskPagesHandlerMixin:
                            'immediate_response','value_basis','next_action','entry')
    schemas['tag-save']=('name','color','order')+(('id','tag_version') if 'id' in data else ())
    schemas['tag-retire']=('id','target','tag_version','target_version')
+   if data.get('entry')=='project':schemas['task-create']+=('context_project_id','counted','link_weight')
    if 'tag_ids' in data:schemas['task-create']+=('tag_ids',)
    schemas['goal-create']=('period_type','period','title','completion_criterion','kind','target_value','parent_goal_id')
    if 'indicator' in data:schemas['goal-create']+=('indicator',)
@@ -81,14 +88,14 @@ class TaskPagesHandlerMixin:
    for key in ('schedule-preview','schedule-save'):
     schemas[key]=schedule+(('id','rule_version') if 'id' in data else ())
    fields=set(schemas.get(action,()))|{'action','csrf_token'}
-   if action=='status' and 'completion_date' in data:fields.add('completion_date')
+   if action in ('status','transition') and 'completion_date' in data:fields.add('completion_date')
    if action not in schemas or set(data)!=fields:raise ValueError()
    if 'completion_date' in data and (not isinstance(data['completion_date'],str) or len(data['completion_date'])!=10):raise ValueError()
    for key in schemas[action]:
     value=data[key]
-    if key in ('id','task_id'):
+    if key in ('id','task_id','context_project_id'):
      if type(value)is not int or value<=0:raise ValueError()
-    elif key=='indicator':
+    elif key in ('indicator','query'):
      if not isinstance(value,dict):raise ValueError()
     elif key=='tag_ids':
      if not isinstance(value,list) or any(type(i)is not int or i<=0 for i in value):raise ValueError()
@@ -100,7 +107,7 @@ class TaskPagesHandlerMixin:
      if type(value) not in (float,int):raise ValueError()
     elif key in ('parent_project_id','project_id','parent_goal_id','target'):
      if value is not None and (type(value)is not int or value<=0):raise ValueError()
-    elif key in ('confirmed','immediate_response','counted','remove'):
+    elif key in ('confirmed','immediate_response','counted','remove','create_next','move_due'):
      if type(value)is not bool:raise ValueError()
     elif not isinstance(value,str) or len(value)>10000 or any(ord(c)<32 and c not in '\n\r\t' for c in value):raise ValueError()
     elif isinstance(value,str):value.encode('utf8')
@@ -138,12 +145,13 @@ class TaskPagesHandlerMixin:
      task=tm.get_task(data['id'])
      if bool(task.get('deleted_at'))!=(action=='restore'):raise KeyError(task['id'])
      if data['version']!=tm.daily_plan_task_version(task['id']):raise StaleTaskError()
-    if action=='status':
+    if action in ('status','transition'):
+     completion_day=completed_at(now,data.get('actual','')).date()
      rule=tm.get_maintenance_rule(task['maintenance_rule_id']) if task.get('maintenance_rule_id') else None
      if rule and rule['frequency']=='completion_based' and data['status']=='done' and task['status']!='done':
       if not data['confirmed']:
-       self.task_json({'confirmation':{'title':task['title'],'interval_days':rule['interval_days'],'completion_date':now.date().isoformat(),'next_due_date':(now.date()+timedelta(days=rule['interval_days'])).isoformat()}});return True
-      if data.get('completion_date')!=now.date().isoformat():
+       self.task_json({'confirmation':{'title':task['title'],'interval_days':rule['interval_days'],'completion_date':completion_day.isoformat(),'next_due_date':(completion_day+timedelta(days=rule['interval_days'])).isoformat()}});return True
+      if data.get('completion_date')!=completion_day.isoformat():
        self.task_json({'error':'stale_confirmation'},409);return True
     with tm.business_transaction():
      if action in ('project-create','project-edit'):
@@ -151,6 +159,8 @@ class TaskPagesHandlerMixin:
       params={k:data[k] for k in project_fields}
       result=(tm.create_project(**params) if action=='project-create'
               else tm.edit_project(data['id'],data['tree_version'],**params))
+     elif action=='filter-save':result=tm.save_filter(data['name'],data['query'])
+     elif action=='filter-manage':result=tm.change_filter(data['id'],data['operation'],data['name'])
      elif action=='tag-save':result=tm.save_tag(data['name'],data['color'],data['order'],data.get('id'))
      elif action=='tag-retire':result=tm.retire_tag(data['id'],data['target'])
      elif action=='project-link':
@@ -176,7 +186,10 @@ class TaskPagesHandlerMixin:
      elif action=='project-task':result=tm.create_project_task(data['id'],data['title'],now.isoformat())
      elif action=='project-complete':result=tm.complete_project(data['id'],data['confirmed'],now.isoformat())
      elif action=='project-reopen':result=tm.reopen_project(data['id'])
-     elif action=='status':result=tm.set_task_status(data['id'],data['status'],now.isoformat())
+     elif action in ('transition','status'):
+      result=tm.transition(data['id'],data['status'],now,**{k:data[k] for k in schemas[action][3:]})
+     elif action=='postpone':
+      result=tm.postpone(data['id'],now,data['choice'],data['custom'],data['move_due'])
      elif action=='priority-inputs':result=tm.save_task_priority_inputs(data['id'],data['value_basis'],data['immediate_response'])
      elif action=='priority-override':result=tm.save_task_priority_override(data['id'],data['priority_override'])
      elif action=='next-action':result=tm.save_task_next_action(data['id'],data['next_action'])

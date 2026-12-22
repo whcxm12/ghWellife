@@ -16,11 +16,15 @@ class TaskAPIHandlerMixin:
             'id', 'title', 'status', 'source_idea_id', 'created_at', 'planned_date',
             'due_at', 'completed_at', 'value_basis', 'next_action', 'priority_override')}
         result['goal_ids'] = [goal['id'] for goal in tm.list_goals() if task['id'] in goal['task_ids']]
+        result['postponements']=[{k:entry.get(k,'') for k in ('at','old_plan','old_due','planned_date','due_at')}
+                                 for entry in task.get('postponements',[])]
+        result['completion_note']=task.get('completion_note','')
+        result['resume_date']=task.get('resume_date','')
         result['tag_ids']=task.get('tag_ids',[])
         result['linked_projects']=[p['id'] for p in tm.list_projects()
                                    if any(l['task_id']==task['id'] for l in p.get('task_links',[]))]
         result.update(description=task.get('description', ''), project_id=task.get('project_id'),
-                      entry=task.get('entry', ''), weight=task.get('weight', 1),
+                      entry=task.get('entry', ''), context_project_id=task.get('context_project_id'), weight=task.get('weight', 1),
                       maintenance_rule_id=task.get('maintenance_rule_id'),
                       immediate_response=bool(task.get('immediate_response')),
                       version=tm.daily_plan_task_version(task['id']),

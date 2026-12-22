@@ -45,6 +45,9 @@
 |AC-39|P04.1 P04.6|R3 R7|TM08|多标签、固定列与自选列偏好、合并停用及退回保护|task_extensions.tags test_task_extensions.test_tag_merge_and_history test_task_extensions.test_transfer_and_tag_dependencies|
 |AC-40|P05|R3 R7|TM20|三种指标方向、登记与期初值依据、超额及零分母|task_extensions.indicator test_task_extensions.test_indicator_directions_and_baseline test_task_extensions.test_indicator_source_and_precision|
 |AC-41|P04.4|R3 R7|TM24|日历规则预览、固定起点和月末合并、跨年有效期|task_extensions.calendar test_task_extensions.test_calendar_previews_and_generation test_task_extensions.test_calendar_active_range_and_year_boundary|
+|AC-42|P04.1|R3 R7|TM07|六状态、恢复及延期历史、完成日期与下期确认、取消回读|task_workflows.lifecycle test_task_workflows.test_lifecycle_and_postponement test_task_workflows.test_completion_details_and_next_date|
+|AC-43|P04.1|R3 R7|TM09|多标签组合与管理、相对日期跨周重算、默认和显式链接|task_workflows.filters test_task_workflows.test_saved_filters_relative_dates|
+|AC-44|P04.2|R3 R7|TM12|项目定位、子项目、关联预览取消、项目内连续创建与来源|task_workflows.projects test_task_workflows.test_project_creation_source_and_link|
 
 ## 使用边界
 

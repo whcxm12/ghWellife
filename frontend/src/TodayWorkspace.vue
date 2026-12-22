@@ -92,7 +92,7 @@ const visibleTasks=computed(()=>[
 ].slice(0,props.overview&&filter.value==='all'?5:undefined))
 const side=computed(()=>[
  {title:'候选任务',tasks:(data.value?.tasks||[]).filter(t=>data.value?.plan?.candidate_task_ids.includes(t.id)&&!data.value?.plan?.manually_removed_task_ids.includes(t.id)&&!t.schedule_conflict).filter(matches)},
- {title:'排期冲突',tasks:(data.value?.tasks||[]).filter(t=>t.schedule_conflict&&t.status!=='done').filter(matches)},
+ {title:'排期冲突',tasks:(data.value?.tasks||[]).filter(t=>t.schedule_conflict&&!['done','cancelled'].includes(t.status)).filter(matches)},
  {title:'已手动移出',tasks:(data.value?.tasks||[]).filter(t=>data.value?.plan?.manually_removed_task_ids.includes(t.id)).filter(matches)}])
 const activeTask=computed(()=>data.value?.tasks.find(t=>t.id===selected.value)||null)
 function choose(value:'all'|'done'|'rocks'){filter.value=value

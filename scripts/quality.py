@@ -22,8 +22,11 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / 'docs/quality-matrix.md'
 BROWSER = ROOT / 'test/browser'
 SUITES = ('workbench', 'authentication', 'recovery', 'permissions', 'network_failures',
-          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch', 'task_extensions')
+          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch', 'task_extensions', 'task_workflows')
 VARIANTS = {
+    'task_workflows.lifecycle': ['1440', '768', '390', '320'],
+    'task_workflows.filters': ['1440', '768', '390', '320'],
+    'task_workflows.projects': ['1440', '768', '390', '320'],
     'task_extensions.cross_project': ['1440', '768', '390', '320'],
     'task_extensions.tags': ['1440', '768', '390', '320'],
     'task_extensions.indicator': ['1440', '768', '390', '320'],

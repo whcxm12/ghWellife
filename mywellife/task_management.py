@@ -5,6 +5,8 @@ from .goal_audit import audited, undo_goal_edit
 from .goal_periods import BEIJING, validated_parent
 from .task_audit import journal
 from .task_tags import TaskTags
+from .task_lifecycle import TaskLifecycle
+from .task_filters import TaskFilters
 from .plan_history import plan_history
 from .project_tree import project_fields, tree_version, progress
 from .model_audit import audited_model, undo_model_edit
@@ -20,7 +22,8 @@ from pathlib import Path
 import threading
 from urllib.parse import urlsplit
 
-STATUS_LABELS = {"todo": "待办", "in_progress": "进行中", "done": "已完成"}
+STATUS_LABELS = {"todo": "待办", "in_progress": "进行中", "waiting": "等待中",
+                 "paused": "已暂停", "done": "已完成", "cancelled": "已取消"}
 GOAL_KIND_LABELS = {"quantitative": "量化", "qualitative": "定性"}
 PROJECT_STATUS_LABELS = {"not_started": "未开始", "active": "进行中", "completed": "已完成"}
 QUADRANT_LABELS = {
@@ -60,7 +63,7 @@ class StaleTaskError(ValueError):
     pass
 
 
-class TaskManagement(TaskTags):
+class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
     def __init__(self, data_file=None):
         self.data_file = (
             Path(data_file)
@@ -72,6 +75,9 @@ class TaskManagement(TaskTags):
             "ideas": [],
             "tasks": [],
             "task_tags": [],
+            "task_filters": [],
+            "next_filter_id": 1,
+            "default_filter": None,
             "goals": [],
             "projects": [],
             "maintenance_rules": [],
@@ -354,6 +360,8 @@ class TaskManagement(TaskTags):
                 "title": title,
                 "status": "todo",
                 "source_idea_id": project["source_idea_id"],
+                "entry": "project",
+                "context_project_id": project_id,
                 "project_id": project["id"],
                 "created_at": created_at or datetime.now().isoformat(),
                 "planned_date": "",
@@ -373,7 +381,7 @@ class TaskManagement(TaskTags):
         )
 
     def get_project_task_counts(self, project_id):
-        tasks = self.list_project_tasks(project_id)
+        tasks = [t for t in self.list_project_tasks(project_id) if t['status']!='cancelled']
         return sum(task["status"] == "done" for task in tasks), len(tasks)
 
     def project_progress(self, project_id):
@@ -402,6 +410,11 @@ class TaskManagement(TaskTags):
         with self.lock:
             task = self.get_task(task_id)
             previous_status = task["status"]
+            if (previous_status=='done' and status!='done' and task.get('maintenance_rule_id')
+                    and self.get_maintenance_rule(task['maintenance_rule_id'])['frequency']=='completion_based'):
+                raise ValueError('Cannot undo a confirmed recurring completion')
+            if status not in ('paused','waiting'):
+                task.pop('resume_date',None)
             task['status_revision'] = task.get('status_revision', 0) + 1
             changed_at = changed_at or datetime.now().isoformat()
             if previous_status != status:
@@ -422,6 +435,7 @@ class TaskManagement(TaskTags):
             else:
                 task["completed_at"] = ""
             if status == "done" and previous_status != "done":
+                task.pop("completion_note",None)
                 rule_id = task.get("maintenance_rule_id")
                 if rule_id is not None:
                     rule = self.get_maintenance_rule(rule_id)
@@ -512,8 +526,13 @@ class TaskManagement(TaskTags):
     @journal('create_task')
     def create_task(self, title, description='', project_id=None, planned_date='', due_at='',
                     weight=1, value_basis='', next_action='', immediate_response=False,
-                    entry='tasks', created_at=None, tag_ids=None):
-        if entry not in ('today', 'tasks'):
+                    entry='tasks', created_at=None, tag_ids=None,
+                    context_project_id=None, counted=False, link_weight=''):
+        if entry=='project':
+            self.get_project(context_project_id)
+            if context_project_id==project_id and (counted or link_weight):
+                raise ValueError('Direct tasks use their own weight')
+        elif entry not in ('today', 'tasks') or context_project_id is not None or counted or link_weight:
             raise ValueError('Invalid creation entry')
         fields = self._task_fields(title, description, project_id, planned_date, due_at,
                                    weight=weight, value_basis=value_basis, next_action=next_action,
@@ -522,6 +541,10 @@ class TaskManagement(TaskTags):
                     priority_override='', status='todo', created_at=created_at or datetime.now().isoformat())
         self.data['tasks'].append(task)
         self.data['next_task_id'] += 1
+        if entry=='project':
+            task['context_project_id']=context_project_id
+            if context_project_id!=project_id:
+                self.link_project_task(context_project_id,task['id'],counted,link_weight)
         return task
 
     def edit_task(self, task_id, version, title, description, project_id, planned_date, due_at, **extra):
@@ -744,7 +767,7 @@ class TaskManagement(TaskTags):
         if task.get("immediate_response"):
             reasons.append("本人标记需要立即响应，判定为紧急。")
         due_at = task.get("due_at", "")
-        if due_at and task["status"] != "done":
+        if due_at and task["status"] not in ("done","cancelled"):
             due_time = datetime.strptime(due_at, "%Y-%m-%dT%H:%M")
             current_time = now.replace(tzinfo=None)
             if due_time < current_time:
@@ -785,7 +808,7 @@ class TaskManagement(TaskTags):
         due_at = task.get("due_at", "")
         return bool(
             due_at
-            and task["status"] != "done"
+            and task["status"] not in ("done","cancelled")
             and datetime.strptime(due_at, "%Y-%m-%dT%H:%M") < now
         )
 
@@ -797,7 +820,7 @@ class TaskManagement(TaskTags):
             for task in self.list_tasks()
             if task["id"] not in planned_task_ids
             and task.get("due_at")
-            and task["status"] != "done"
+            and task["status"] not in ("done","cancelled")
             and (
                 self.is_task_overdue(task, now)
                 if overdue_only
@@ -1313,7 +1336,7 @@ class TaskManagement(TaskTags):
 
     @staticmethod
     def is_task_eligible_for_daily_plan(task, plan_date):
-        return task["status"] != "done" and (
+        return task["status"] in ("todo","in_progress") and (
             not task.get("planned_date") or task["planned_date"] <= plan_date
         )
 
@@ -1331,7 +1354,7 @@ class TaskManagement(TaskTags):
                 # Refresh only today's plan; past selections remain historical records.
                 future_ids = {
                     task["id"] for task in self.list_tasks()
-                    if task.get("planned_date", "") > plan_date
+                    if task.get("planned_date", "") > plan_date or task["status"] in ('waiting','paused','cancelled')
                 }
                 changed = False
                 for field in ("task_ids", "big_rock_task_ids", "required_task_ids", "candidate_task_ids"):
@@ -1419,7 +1442,7 @@ class TaskManagement(TaskTags):
                 if task['status'] not in ('todo', 'in_progress'):
                     raise ValueError('Task is already complete')
                 previous_status = task['status']
-                self.set_task_status(task_id, 'done', changed_at=now.isoformat(), persist=False)
+                self.transition(task_id,'done',now,confirmed=True)
                 self._refresh_revisions()
                 if not task.get('maintenance_rule_id'):
                     task['daily_plan_undo'] = {

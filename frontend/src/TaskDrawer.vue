@@ -9,9 +9,9 @@ import {onUnmounted} from "vue"
 import {useRoute,useRouter} from 'vue-router'
 import {request,RequestError} from './api'
 import {basePath} from './main'
-import {type Task,type Project,statusLabel} from './tasks'
+import {type Task,type Project,sourceLabel,statusLabel} from './tasks'
 const route=useRoute()
-const props=defineProps<{tags:import('./tasks').Tag[];create?:string;date?:string;task:Task|null;projects:Project[];csrf:string;loading:boolean;loadError:string}>()
+const props=defineProps<{tags:import('./tasks').Tag[];create?:string;context?:number;date?:string;task:Task|null;projects:Project[];csrf:string;loading:boolean;loadError:string}>()
 const emit=defineEmits<{close:[];saved:[message:string];refresh:[];denied:[message:string]}>()
 const editing=ref(false),busy=ref(false),error=ref(''),saved=ref('')
 const stale=computed(()=>props.loading||!!props.loadError)
@@ -58,17 +58,25 @@ function blank(project_id:number|null=null){
  return {tag_ids:[] as number[],title:'',description:'',project_id,planned_date:props.create==='today'?props.date||'':'',due_at:'',
   weight:1,value_basis:'',immediate_response:false,next_action:''}
 }
+const counted=ref(false),linkWeight=ref('')
+const linked=computed(()=>props.create==='project'&&form.value.project_id!==props.context)
+function contextFields(){
+ if(props.create!=='project')return {}
+ return {context_project_id:props.context,counted:linked.value&&counted.value,
+  link_weight:linked.value&&counted.value?String(linkWeight.value):''}
+}
 const form=ref(blank()),initial=ref('')
 function begin(project:number|null=null){
+ counted.value=false;linkWeight.value=''
  form.value=blank(project);initial.value=JSON.stringify(form.value)
  editing.value=true;error.value='';discard.value=false
  nextTick(()=>titleInput.value?.focus())
 }
 watch(()=>props.create,value=>{
- if(value){saved.value='';resetReview();begin()}
+ if(value){saved.value='';resetReview();begin(props.context)}
  else editing.value=false
 })
-const dirty=computed(()=>editing.value&&JSON.stringify(form.value)!==initial.value)
+const dirty=computed(()=>editing.value&&(JSON.stringify(form.value)!==initial.value||linked.value&&counted.value))
 const removeGuard=useRouter().beforeEach(()=>{
  if(!editing.value)return
  if(busy.value||checking.value||verifying.value)return false
@@ -96,7 +104,7 @@ async function createNew(more:boolean){
  if(!checking.value)stay.value=more
  busy.value=true;error.value='';saved.value=''
  try{
-  await send({...form.value,action:'task-create',entry:props.create,csrf_token:props.csrf})
+  await send({...form.value,...contextFields(),action:'task-create',entry:props.create,csrf_token:props.csrf})
   if(stay.value){begin(form.value.project_id);saved.value='上一项已保存'}
   else{editing.value=false;emit('close')}
   emit('saved','已保存')
@@ -228,6 +236,11 @@ async function write(event?:AuditEvent){
     </label>
    </div>
    <label for="edit-description">任务说明</label><textarea id="edit-description" v-model="form.description" :disabled="busy" rows="5"></textarea><small class="muted">可选，最多 10000 字，保留换行。</small>
+   <p v-if="create==='project'">来源项目 · {{projects.find(p=>p.id===context)?.title}}。直属任务计入进度，另选归属将建立关联。</p>
+   <template v-if="linked">
+    <label><input type="checkbox" v-model="counted">计入来源项目进度</label>
+    <label v-if="counted">来源项目关联权重<input type="number" step="any" v-model="linkWeight" placeholder="沿用任务权重"></label>
+   </template>
    <label for="edit-project">所属项目</label><select id="edit-project" v-model="form.project_id" :disabled="busy"><option :value="null">未关联项目</option><option v-for="project in projects" :value="project.id" :key="project.id">{{project.title}}{{project.status==='completed'?'（已完成）':''}}</option></select>
    <label for="edit-planned">计划执行日</label><input id="edit-planned" type="date" v-model="form.planned_date" :disabled="busy"/>
    <label for="edit-due">到期时间（北京时间）</label><input id="edit-due" type="datetime-local" v-model="form.due_at" :disabled="busy"/>
@@ -245,7 +258,7 @@ async function write(event?:AuditEvent){
    <a-button v-if="checking" :loading="busy" @click="submit(stay)">核实保存结果</a-button>
    <a-button v-if="error.includes('不存在')" :disabled="busy" @click="leave(false,true)">放弃输入并刷新</a-button>
   </form>
-  <div v-else-if="task" class="task-details"><div class="drawer-actions"><a-button ref="editButton" id="edit-task-button" :disabled="!!pendingUndo" type="primary" @click="edit">编辑任务</a-button><router-link :to="{path:'/tasks/'+task.id+'/',query:route.path==='/tasks/'?{...route.query,from:'tasks'}:{}}" custom v-slot="{href,navigate}"><a-button :href="href" @click="navigate($event);emit('close')">更多任务操作</a-button></router-link></div><h2>{{task.title}}</h2><dl><dt>任务标签</dt><dd>{{tags.filter(g=>task?.tag_ids.includes(g.id)).map(g=>g.name).join('、')||'无标签'}}</dd><dt>权重与来源</dt><dd>{{task.weight}} · {{task.entry==='today'?'今日计划':task.entry==='tasks'?'任务列表':task.maintenance_rule_id?'维护规则':task.source_idea_id?'想法':'来源未记录'}}</dd><dt>任务说明</dt><dd class="plain-text">{{task.description||'暂无说明'}}</dd><dt>执行状态</dt><dd>{{statusLabel[task.status]||task.status}}</dd><dt>所属项目</dt><dd>{{projects.find(p=>p.id===task?.project_id)?.title||'未关联项目'}}</dd><dt>计划执行日</dt><dd>{{task.planned_date||'未安排'}}</dd><dt>到期时间（北京时间）</dt><dd>{{task.due_at?.replace('T',' ')||'未设置'}}</dd><dt>价值依据</dt><dd class="plain-text">{{task.value_basis||'未填写'}}</dd><dt>即时响应</dt><dd>{{task.immediate_response?'需要':'不需要'}}</dd><dt>下一步</dt><dd class="plain-text">{{task.next_action||'未填写'}}</dd><template v-if="task.maintenance"><dt>维护规则</dt><dd>{{task.maintenance.title}}<span v-if="task.maintenance.frequency==='completion_based'"> · 完成后 {{task.maintenance.interval_days}} 天</span></dd></template></dl><p class="muted">通过更多任务操作调整执行状态、价值依据、即时响应、下一步和象限。</p></div>
+  <div v-else-if="task" class="task-details"><div class="drawer-actions"><a-button ref="editButton" id="edit-task-button" :disabled="!!pendingUndo" type="primary" @click="edit">编辑任务</a-button><router-link :to="{path:'/tasks/'+task.id+'/',query:route.path==='/tasks/'?{...route.query,from:'tasks'}:{}}" custom v-slot="{href,navigate}"><a-button :href="href" @click="navigate($event);emit('close')">更多任务操作</a-button></router-link></div><h2>{{task.title}}</h2><dl><dt>任务标签</dt><dd>{{tags.filter(g=>task?.tag_ids.includes(g.id)).map(g=>g.name).join('、')||'无标签'}}</dd><dt>权重与来源</dt><dd>{{task.weight}} · {{sourceLabel(task,projects)}}</dd><dt>任务说明</dt><dd class="plain-text">{{task.description||'暂无说明'}}</dd><dt>执行状态</dt><dd>{{statusLabel[task.status]||task.status}}</dd><dt>所属项目</dt><dd>{{projects.find(p=>p.id===task?.project_id)?.title||'未关联项目'}}</dd><dt>计划执行日</dt><dd>{{task.planned_date||'未安排'}}</dd><dt>到期时间（北京时间）</dt><dd>{{task.due_at?.replace('T',' ')||'未设置'}}</dd><dt>价值依据</dt><dd class="plain-text">{{task.value_basis||'未填写'}}</dd><dt>即时响应</dt><dd>{{task.immediate_response?'需要':'不需要'}}</dd><dt>下一步</dt><dd class="plain-text">{{task.next_action||'未填写'}}</dd><template v-if="task.maintenance"><dt>维护规则</dt><dd>{{task.maintenance.title}}<span v-if="task.maintenance.frequency==='completion_based'"> · 完成后 {{task.maintenance.interval_days}} 天</span></dd></template></dl><p class="muted">通过更多任务操作调整执行状态、价值依据、即时响应、下一步和象限。</p></div>
   <section v-if="!editing&&task" aria-label="操作日志">
    <h3>操作日志</h3><p class="muted">可展开核对编辑前后值。退回会检查后续修改，成功后保留新日志。</p>
    <a-alert v-if="auditError" type="error" role="alert">{{auditError}}</a-alert>

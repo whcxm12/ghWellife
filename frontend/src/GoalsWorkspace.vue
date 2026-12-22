@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {statusLabel} from './tasks'
 import GoalList from './GoalList.vue'
 import {kinds,period,preference,parents,remember} from './period'
 import {useReceipt} from './use-receipt'
@@ -45,7 +46,7 @@ const linkedTasks=computed(()=>{
  return selected.value?.task_ids.map(id=>({id,task:tasks.get(id)}))||[]
 })
 
-const status=(value:string)=>({todo:'待办',in_progress:'进行中',done:'已完成'}[value]||value)
+const status=(value:string)=>(statusLabel[value]||value)
 function setProgress(goal?:Goal){parentId.value=goal?.parent_goal_id??null;actual.value=goal?.actual_value||'';achieved.value=goal?.achieved||false}
 watch(selected,setProgress)
 async function refresh(){data.value=await loadGoals();setProgress(selected.value)}

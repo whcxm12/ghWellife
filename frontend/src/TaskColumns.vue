@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {ref,computed,watch} from 'vue'
-import {statusLabel,type Task} from './tasks'
+import {sourceLabel,statusLabel,type Task} from './tasks'
 import type {Workspace} from './tasks-workspace'
 const props=defineProps<{data:Workspace;rows:Task[]}>()
 defineEmits<{open:[task:Task];toggle:[task:Task];detail:[task:Task]}>()
@@ -31,7 +31,7 @@ function cells(t:Task):Record<string,unknown>{
   status:statusLabel[t.status],priority:t.priority.label||props.data.quadrants[String(t.priority.quadrant)],
   plan:t.planned_date,due:t.due_at.replace('T',' '),late,description:t.description,weight:t.weight,
   linked:t.linked_projects.map(id=>project.value.get(id)).join('、'),
-  entry:t.entry==='tasks'?'任务列表':t.entry==='today'?'今日计划':t.maintenance_rule_id?'维护规则':t.source_idea_id?'想法':'未记录',
+  entry:sourceLabel(t,props.data.projects),
   created:t.created_at?.slice(0,16).replace('T',' '),completed:t.completed_at?.slice(0,16).replace('T',' '),next:t.next_action}
 }
 const records=computed(()=>props.rows.map(t=>({t,values:cells(t),tags:props.data.tags.filter(tag=>t.tag_ids.includes(tag.id))})))
@@ -49,7 +49,7 @@ const records=computed(()=>props.rows.map(t=>({t,values:cells(t),tags:props.data
  <div v-if="rows.length" class="scroll" tabindex="0" aria-label="任务明细">
   <table><thead><tr><th>完成</th><th>名称</th><th v-for="k in visible" :key="k">{{labels[k]}}</th><th>操作</th></tr></thead>
    <tbody><tr v-for="{t,values,tags} in records" :key="t.id" class="workspace-item">
-    <td><input type="checkbox" :checked="t.status==='done'" :aria-label="'完成：'+t.title" @click.prevent="$emit('toggle',t)"></td>
+    <td><input type="checkbox" :disabled="t.status==='cancelled'||(t.status==='done'&&t.maintenance?.frequency==='completion_based')" :checked="t.status==='done'" :aria-label="'完成：'+t.title" @click.prevent="$emit('toggle',t)"></td>
     <td><button class="task-name" @click="$emit('open',t)">{{t.title}}</button>
      <small v-if="t.schedule_conflict" class="danger-text">排期冲突</small></td>
     <td v-for="k in visible" :key="k" :class="[k,{ 'danger-text':t.overdue&&k==='due'}]" :data-label="labels[k]">

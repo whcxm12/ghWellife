@@ -18,26 +18,66 @@ function ancestors(id:number|null){
  }
  return items
 }
+const empty=()=>({title:'',purpose:'',outcome:'',parent:'',status:''})
+const search=ref(empty()),flat=ref(false),sort=ref(''),page=ref(1),collapsed=ref(new Set<number>())
+const locate=ref(0)
+const targets=ref<HTMLAnchorElement[]>([])
+const sorted=computed(()=>{
+ const all=[...props.data.projects]
+ if(sort.value==='name')all.sort((a,b)=>a.title.localeCompare(b.title,'zh'))
+ if(sort.value==='latest')all.sort((a,b)=>b.id-a.id)
+ return all
+})
+function toggle(id:number){
+ if(collapsed.value.has(id))collapsed.value.delete(id)
+ else collapsed.value.add(id)
+}
+function reset(){
+ search.value=empty();sort.value='';collapsed.value.clear();page.value=1;locate.value=0
+}
+watch([search,sort,flat],()=>{page.value=1},{deep:true})
+const filtering=computed(()=>Object.values(search.value).some(Boolean))
 const rows=computed(()=>{
  const ordered:{item:Project;level:number}[]=[]
- const pending=props.data.projects.filter(p=>!p.parent_project_id).reverse().map(item=>({item,level:0}))
+ const pending=sorted.value.filter(p=>!p.parent_project_id).reverse().map(item=>({item,level:0}))
  while(pending.length){
   const row=pending.pop()!
   ordered.push(row)
-  for(const item of props.data.projects.filter(p=>p.parent_project_id===row.item.id).reverse())
+  if(!filtering.value&&collapsed.value.has(row.item.id))continue
+  for(const item of sorted.value.filter(p=>p.parent_project_id===row.item.id).reverse())
    pending.push({item,level:row.level+1})
  }
- return ordered
+ const f=search.value
+ const matches=(text:string,q:string)=>(text||'').toLowerCase().includes(q.trim().toLowerCase())
+ const source=flat.value?sorted.value.map(item=>({item,level:0})):ordered
+ return source.filter(({item:p})=>matches(p.title,f.title)&&matches(p.purpose,f.purpose)&&matches(p.expected_outcome,f.outcome)
+  &&(!f.parent||String(p.parent_project_id||0)===f.parent)&&(!f.status||p.status===f.status))
 })
+const pages=computed(()=>Math.max(1,Math.ceil(rows.value.length/20)))
+const current=computed(()=>Math.min(page.value,pages.value))
+const slice=computed(()=>rows.value.slice((current.value-1)*20,current.value*20))
+async function jump(){
+ const id=locate.value
+ if(!id)return
+ reset()
+ await nextTick()
+ locate.value=id
+ page.value=1+Math.floor(rows.value.findIndex(r=>r.item.id===id)/20)
+ await nextTick()
+ targets.value.find(el=>el.id==='project-'+id)?.focus()
+}
 const children=computed(()=>props.data.projects.filter(p=>p.parent_project_id===props.project?.id))
 const descendants=computed(()=>props.data.projects.filter(p=>ancestors(p.parent_project_id).some(a=>a.id===props.project?.id)))
 const name=(id:number|null)=>id?map.value.get(id)?.title:'顶层'
 const status:Record<string,string>={active:'进行中',not_started:'未开始',completed:'已完成'}
 const initial=ref(blank()),returnFocus=ref(false)
-function edit(keep=false){
- const p=props.project
+const child=ref(false)
+function edit(keep=false,createChild=false){
+ if(!keep)child.value=createChild
+ const p=child.value?null:props.project
  const updated=p?{title:p.title,purpose:p.purpose,expected_outcome:p.expected_outcome,description:p.description,
   planned_start:p.planned_start,planned_end:p.planned_end,parent_project_id:p.parent_project_id}:blank()
+ if(child.value)updated.parent_project_id=props.project!.id
  const draft={...updated}
  if(keep)for(const key of Object.keys(updated) as (keyof typeof updated)[]){
   if(form.value[key]!==initial.value[key])Object.assign(draft,{[key]:form.value[key]})
@@ -59,7 +99,7 @@ watch([returnFocus,()=>props.busy],()=>{
 watch(()=>props.project?.id,close)
 const stale=computed(()=>props.data.project_version!==version.value)
 function submit(){
- const p=props.project,f=form.value
+ const p=child.value?null:props.project,f=form.value
  if(!f.title.trim()){message.value='请填写项目名称';titleInput.value?.focus();return}
  if(f.planned_end&&f.planned_start>f.planned_end){message.value='结束日期不能早于开始日期';return}
  if(p&&ancestors(f.parent_project_id).some(a=>a.id===p.id)){message.value='此调整会形成循环，项目关系未改变';return}
@@ -67,6 +107,7 @@ function submit(){
  if(p&&p.parent_project_id!==f.parent_project_id&&!preview.value){preview.value=true;return}
  emit('save',p?'project-edit':'project-create',{...f,tree_version:version.value,...(p?{id:p.id}:{})},close)
 }
+const linkedTask=computed(()=>options.value.find(t=>t.id===linked.value))
 const linked=ref(0),counted=ref(false),override=ref('')
 const options=computed(()=>props.data.tasks.filter(t=>t.project_id!==props.project?.id))
 function selectTask(id:number){
@@ -78,13 +119,14 @@ watch(()=>props.project?.id,()=>selectTask(0))
 function saveLink(remove=false){
  if(!props.project||!linked.value)return
  emit('save','project-link',{id:props.project.id,task_id:linked.value,tree_version:props.data.project_version,
- counted:counted.value,link_weight:String(override.value),remove},()=>selectTask(0))
+ counted:counted.value,link_weight:counted.value?String(override.value):'',remove},()=>selectTask(0))
 }
 </script>
 <template>
  <section class="surface tree">
   <div class="panel-heading">
    <h2>{{project?.title||'项目树'}}</h2>
+   <a-button v-if="project" :disabled="editing" @click="edit(false,true)">新建子项目</a-button>
    <a-button ref="trigger" type="primary" :disabled="editing" @click="edit()">{{project?'编辑项目':'新建项目'}}</a-button>
   </div>
   <form v-if="editing" class="task-edit" @submit.prevent="submit" @input="preview=false;message=''" @keydown.esc.prevent="close">
@@ -129,23 +171,43 @@ function saveLink(remove=false){
      </select></label>
      <label class="check"><input type="checkbox" v-model="counted">计入项目进度</label>
      <label v-if="counted">关联权重<input type="number" v-model="override" step="any" placeholder="沿用原权重"></label>
-     <div class="drawer-actions"><a-button html-type="submit" type="primary" :disabled="!linked||busy">保存关联</a-button>
+     <p v-if="linkedTask" role="status">关联预览 · {{linkedTask.title}}，保留原归属「{{linkedTask.project_id?name(linkedTask.project_id):'无'}}」，{{counted?'计入进度，权重 '+(override||linkedTask.weight):'仅跟踪'}}。任务总数不变。</p>
+     <div class="drawer-actions"><a-button v-if="linked" @click="selectTask(0)">取消关联预览</a-button><a-button html-type="submit" type="primary" :disabled="!linked||busy">保存关联</a-button>
      <a-button v-if="project.task_links?.some(l=>l.task_id===linked)" @click="saveLink(true)">解除关联</a-button></div>
     </form>
    </section>
-   <div>子项目 · {{children.length}}</div>
-   <router-link v-for="p in children" :key="p.id" :to="'/projects/'+p.id+'/'">{{p.title}}</router-link>
+   <p>直接下级 · {{children.length}} 项</p>
   </template>
   <template v-else>
-   <article v-for="{item,level} in rows" :key="item.id" :style="{paddingLeft:Math.min(5,level)*14+'px'}">
-    <router-link :to="'/projects/'+item.id+'/'">{{item.title}}</router-link>
-    <span>第 {{level+1}} 层 · {{status[item.status]}} · 直属完成 {{item.completed_count}} / {{item.task_count}} · 汇总 {{item.progress?.percent==null?'暂无有效任务':item.progress.percent+'%'}}</span>
+   <div class="drawer-actions">
+    <a-button :aria-pressed="!flat" @click="flat=false">树形视图</a-button>
+    <a-button :aria-pressed="flat" @click="flat=true">列表视图</a-button>
+    <a-button @click="reset">重置查询</a-button>
+   </div>
+   <div class="filters">
+    <label>查询名称<input v-model="search.title"></label>
+    <label>查询目的<input v-model="search.purpose"></label>
+    <label>查询成果<input v-model="search.outcome"></label>
+    <label>上级筛选<select v-model="search.parent"><option value="">全部</option><option value="0">顶层</option><option v-for="p in data.projects" :key="p.id" :value="String(p.id)">{{p.title}}</option></select></label>
+    <label>项目状态<select v-model="search.status"><option value="">不限</option><option v-for="(v,k) in status" :key="k" :value="k">{{v}}</option></select></label>
+    <label>项目排序<select v-model="sort"><option value="">创建顺序</option><option value="name">名称</option><option value="latest">最新创建</option></select></label>
+    <label>定位项目<select v-model="locate" @change="jump"><option :value="0">选择目标项目</option><option v-for="p in data.projects" :key="p.id" :value="p.id">{{p.title}} · #{{p.id}}</option></select></label>
+   </div>
+   <article v-for="{item,level} in slice" :key="item.id" :style="{paddingLeft:Math.min(5,level)*14+'px'}">
+    <a-button v-if="!flat&&!filtering&&data.projects.some(p=>p.parent_project_id===item.id)" :aria-expanded="!collapsed.has(item.id)" @click="toggle(item.id)">{{collapsed.has(item.id)?'展开':'收起'}}</a-button>
+    <router-link custom :to="'/projects/'+item.id+'/'" v-slot="{href,navigate}"><a ref="targets" :id="'project-'+item.id" :href="href" @click="navigate">{{item.title}}</a></router-link>
+    <span>{{flat?'母项目 · '+name(item.parent_project_id):'第 '+(level+1)+' 层'}} · {{status[item.status]}} · 直属完成 {{item.completed_count}} / {{item.task_count}} · 汇总 {{item.progress?.percent==null?'暂无有效任务':item.progress.percent+'%'}}</span>
    </article>
-   <a-empty v-if="!rows.length" description="暂无项目"/>
+   <a-empty v-if="!rows.length" :description="data.projects.length?'没有匹配项目':'暂无项目'"/>
+   <div v-if="pages>1" class="drawer-actions"><a-button :disabled="current<=1" @click="page=current-1">上一页</a-button>
+    {{current}} / {{pages}}<a-button :disabled="current>=pages" @click="page=current+1">下一页</a-button></div>
   </template>
  </section>
 </template>
 <style scoped>
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px;margin:14px 0}
+.tree a:focus{outline:2px solid #5734ba;outline-offset:2px}
+.tree button{min-height:40px}
 .tree{overflow-wrap:anywhere;margin-bottom:16px}
 article{padding:12px 0;border-bottom:1px solid var(--color-border-2)}
 .tree a{display:block;line-height:1.8;font-weight:600;color:#5734ba;padding:6px 0}
