@@ -81,7 +81,7 @@ onMounted(load)
    <p v-if="!results.length&&!busy&&!error">暂无改动记录</p>
    <article v-for="(e,i) in results.slice(0,limit)" :key="e.id+i">
     <strong>{{kinds[e.kind]}} #{{e.object_id}} · {{actions[e.operation]||label(e.operation,'变更')}}</strong>
-    <p>{{time(e.at)}} · {{e.actor==='scheduler'?'系统自动执行':label(e.platform)+' · 本人'}}</p>
+    <p>{{time(e.at)}} · {{e.actor==='scheduler'?'系统自动执行':label(e.platform)+(e.actor==='ai_confirmed'?' · AI 建议确认':' · 本人')}}</p>
     <p>{{e.fields.map(k=>fields[k]).join('、')}}</p>
     <a-button @click="open(e.id)">核对影响</a-button>
    </article>

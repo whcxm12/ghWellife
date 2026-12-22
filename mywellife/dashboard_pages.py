@@ -1,5 +1,6 @@
 """Dashboard, model configuration and structured module page HTTP contracts."""
 import re
+from .day_review import queues
 from .model_audit import ModelUndoConflict
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
@@ -39,11 +40,12 @@ def web_dashboard(modules, tm, stock, now):
     """Include only current goal and portfolio fields needed by the signed-in workbench."""
     with tm.lock:
         task_sections = sections_view(tm.get_dashboard_sections(now))
+        groups = queues(tm,now)
         periods = tm.get_goal_period_context(now)
         goals = [
             {**{key: g[key] for key in ('id', 'title', 'period_type', 'kind', 'target_value', 'actual_value')},
              'progress': tm.get_dashboard_goal_status(g,periods['current_day'])}
-            for g in tm.list_goals() if g['period'] == periods['current_' + g['period_type']]
+            for g in tm.list_goals() if g['period_type'] in ('day','week','month') and not g.get('cancelled_at') and g['period'] == periods['current_' + g['period_type']]
         ]
     state = stock.ledger.snapshot()
     stock_sections = sections_view(stock.dashboard_from_snapshot(state))
@@ -53,7 +55,7 @@ def web_dashboard(modules, tm, stock, now):
     )}
     portfolio['count'] = len(state['holdings'])
     return {'sections': task_sections + stock_sections + others, 'modules': others,
-            'goals': goals, 'portfolio': portfolio}
+            'queues':groups,'goals': goals, 'portfolio': portfolio}
 
 
 def module_page_view(page):

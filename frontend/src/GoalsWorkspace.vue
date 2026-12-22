@@ -19,7 +19,7 @@ const indicator=ref(blankIndicator()),pendingAction=ref('')
 const baselineNeeded=computed(()=>indicator.value.direction==='reduce'||(indicator.value.direction==='minimum'&&!!indicator.value.increment))
 const directions:Record<string,string>={minimum:'至少达到',reduce:'降低至',limit:'不超过'}
 const form=ref({period_type:'week',period:'',title:'',completion_criterion:'',kind:'qualitative',target_value:'',parent_goal_id:null as number|null})
-const ai=ref({period_type:'week',period:'',guidance:'',include_notes:false,notes:'',include_attachments:false,attachment_text:'',model_id:''})
+const ai=ref({mode:'goal',source:0,period_type:'week',period:'',guidance:'',include_notes:false,notes:'',include_attachments:false,attachment_text:'',model_id:''})
 const parentId=ref<number|null>(null)
 const work=ref(emptyWork()),addition=ref(emptyWork())
 watch(()=>route.path,()=>{addition.value=emptyWork()})
@@ -35,7 +35,7 @@ const kind=ref(preference()),day=ref(''),createDay=ref('')
 const child=computed(()=>period(form.value.period_type,createDay.value||data.value!.periods.current_day))
 const creating=ref(false)
 watch(()=>route.fullPath,()=>{
- creating.value=['#create-month-title','#create-week-title'].includes(route.hash)
+ creating.value=['#create-day-title','#create-month-title','#create-week-title'].includes(route.hash)
 },{immediate:true})
 function resetCreate(){
  work.value=emptyWork()
@@ -67,7 +67,8 @@ async function run(action:string,payload:Record<string,unknown>,message:string){
  busy.value=true;error.value='';notice.value=''
  try{
   pendingAction.value=action
-  const result=action.startsWith('goal-')?await send({action,...payload,csrf_token:props.csrf}):await goalAction(action,payload,props.csrf)
+  const result=action==='goals/confirm'?await send({...payload,csrf_token:props.csrf},action):
+   action.startsWith('goal-')?await send({action,...payload,csrf_token:props.csrf}):await goalAction(action,payload,props.csrf)
   notice.value=message
   try{await refresh()}
   catch{
@@ -93,12 +94,17 @@ async function create(){
  await router.push('/goals/'+result.goal_id+'/')
 }}
 async function generate(){await run('goals/draft',{...ai.value},'草稿已生成，尚未改变正式目标或任务')}
-async function confirm(){const draft=data.value?.draft;if(!draft)return;const result=await run('goals/confirm',{version:draft.version},'目标及列出的任务变更已确认');if(result){confirmOpen.value=false;await router.push('/goals/'+result.goal_id+'/')}}
+async function confirm(){const draft=data.value?.draft;if(!draft)return;const result=await run('goals/confirm',{version:draft.version},'AI 建议确认完成')
+ if(result){
+  confirmOpen.value=false
+  const target=draft.mode==='idea-task'?'tasks':draft.mode==='idea-project'?'projects':'goals'
+  await router.push('/'+target+'/'+result.goal_id+'/')
+ }}
 async function cancel(){const draft=data.value?.draft;if(draft)await run('goals/cancel',{version:draft.version},'草稿已取消，正式目标和任务未变更')}
 const titleInput=ref<{focus:()=>void}>()
 const loading=ref(true)
 function syncPeriod(){
- const legacy=route.hash.match(/^#create-(week|month)-title$/)?.[1]||route.path.match(/^\/goals\/(week|month)\/$/)?.[1]
+ const legacy=route.hash.match(/^#create-(day|week|month)-title$/)?.[1]||route.path.match(/^\/goals\/(day|week|month)\/$/)?.[1]
  if(legacy)kind.value=legacy
  if(data.value){day.value=day.value||data.value.periods.current_day;resetCreate()}
 }
@@ -171,13 +177,19 @@ onMounted(loadWorkspace)
  <GoalWork :data="data" :csrf="csrf" v-model="work"/>
  </fieldset><a-button html-type="submit" type="primary" :loading="busy">{{verifying?'核实保存结果':'保存目标'}}</a-button><a-button :disabled="busy||verifying" @click="closeCreate">取消</a-button></form></a-drawer>
  <GoalList v-model:kind="kind" v-model:day="day" :today="data.periods.current_day" :goals="data.goals"/>
- <section class="panel"><h2>AI 目标草稿</h2><p class="muted">仅发送任务名称、状态、周期与指导。备注和附件仅在主动勾选后发送。</p><form @submit.prevent="generate"><label for="draft-model">目标草稿模型</label><a-select id="draft-model" aria-label="目标草稿模型" v-model="ai.model_id" :options="data.models.map(m=>({value:String(m.id),label:m.name}))"/>
- <label for="draft-type">草稿周期类型</label><a-select id="draft-type" aria-label="草稿周期类型" v-model="ai.period_type" @change="ai.period=ai.period_type==='week'?data.periods.current_week:data.periods.current_month" :options="[{value:'week',label:'周目标'},{value:'month',label:'月目标'}]"/><label for="draft-period">草稿周期</label><a-input v-model="ai.period" :input-attrs="{id:'draft-period',required:true}"/><label for="draft-guidance">草拟指导</label><a-textarea v-model="ai.guidance" :textarea-attrs="{id:'draft-guidance'}"/>
- <a-checkbox v-model="ai.include_notes">主动选入备注</a-checkbox><label for="draft-notes">备注</label><a-textarea v-model="ai.notes" :textarea-attrs="{id:'draft-notes'}"/><a-checkbox v-model="ai.include_attachments">主动选入附件</a-checkbox><label for="draft-attachments">附件文字</label><a-textarea v-model="ai.attachment_text" :textarea-attrs="{id:'draft-attachments'}"/><a-button html-type="submit" :disabled="!ai.model_id" :loading="busy">生成目标草稿</a-button></form></section>
- <section v-if="data.draft?.status==='draft'" class="panel" data-testid="goal-draft"><h2>待确认草稿</h2><p>{{data.draft.model_name}} · {{data.draft.period}}</p><h3>{{data.draft.title}}</h3><p>完成标准：{{data.draft.completion_criterion}}</p><p>{{data.draft.kind==='quantitative'?'量化 · 目标值 '+data.draft.target_value:'定性目标'}}</p><h3>将创建的任务</h3><p v-if="!data.draft.proposed_tasks.length">无新增任务</p><ul><li v-for="(task,index) in data.draft.proposed_tasks" :key="index">{{task.title}} · 计划 {{task.planned_date||'未设置'}} · 到期 {{task.due_at||'未设置'}}</li></ul><h3>将修改的任务</h3><p v-if="!data.draft.task_changes.length">无任务变更</p><ul><li v-for="(change,index) in data.draft.task_changes" :key="index">{{data.tasks.find(t=>t.id===change.task_id)?.title||change.task_id}}<span v-if="change.status!==undefined"> · 状态 {{status(change.status)}}</span><span v-if="change.planned_date!==undefined"> · 计划 {{change.planned_date||'清空'}}</span><span v-if="change.due_at!==undefined"> · 到期 {{change.due_at||'清空'}}</span></li></ul><a-space wrap><a-button type="primary" :disabled="busy" @click="confirmOpen=true">确认草稿</a-button><a-button :loading="busy" @click="cancel">取消草稿</a-button></a-space></section>
+ <section class="panel"><h2>AI 目标草稿</h2><p class="muted">目标建议发送任务名称、状态、项目名称和周期。想法转化只发送所选想法和指导。备注和附件仅在主动勾选后发送。</p><form @submit.prevent="generate"><label for="draft-model">目标草稿模型</label><a-select id="draft-model" aria-label="目标草稿模型" v-model="ai.model_id" :options="data.models.map(m=>({value:String(m.id),label:m.name}))"/>
+ <label>建议类型<select v-model="ai.mode" @change="ai.source=0">
+ <option value="goal">新建目标</option><option value="breakdown">分解目标</option>
+ <option value="idea-task">想法转任务</option><option value="idea-project">想法转项目</option>
+ </select></label>
+ <label v-if="ai.mode==='breakdown'">选择分解目标<select v-model="ai.source"><option :value="0">请选择</option><option v-for="g in data.goals.filter(g=>!g.snapshot&&!g.cancelled_at)" :key="g.id" :value="g.id">{{g.title}}</option></select></label>
+ <label v-else-if="ai.mode!=='goal'">选择转化想法<select v-model="ai.source"><option :value="0">请选择</option><option v-for="i in data.ideas" :key="i.id" :value="i.id">{{i.text}}</option></select></label>
+ <template v-if="ai.mode==='goal'"><label for="draft-type">草稿周期类型</label><a-select id="draft-type" aria-label="草稿周期类型" v-model="ai.period_type" @change="ai.period=period(ai.period_type,data.periods.current_day).period" :options="Object.entries(kinds).map(([value,label])=>({value,label:label+'目标'}))"/><label for="draft-period">草稿周期</label><a-input v-model="ai.period" :input-attrs="{id:'draft-period',required:true}"/></template><label for="draft-guidance">草拟指导</label><a-textarea v-model="ai.guidance" :textarea-attrs="{id:'draft-guidance'}"/>
+ <a-checkbox v-model="ai.include_notes">主动选入备注</a-checkbox><label for="draft-notes">备注</label><a-textarea v-model="ai.notes" :textarea-attrs="{id:'draft-notes'}"/><a-checkbox v-model="ai.include_attachments">主动选入附件</a-checkbox><label for="draft-attachments">附件文字</label><a-textarea v-model="ai.attachment_text" :textarea-attrs="{id:'draft-attachments'}"/><a-button html-type="submit" :disabled="!ai.model_id||(ai.mode!=='goal'&&!ai.source)||verifying" :loading="busy">生成目标草稿</a-button></form></section>
+ <section v-if="data.draft?.status==='draft'" class="panel" data-testid="goal-draft"><h2>待确认草稿</h2><ul><li v-for="(effect,n) in data.draft.effects" :key="n">{{effect}}</li></ul><p>{{data.draft.model_name}} · {{data.draft.period}}</p><h3>{{data.draft.title}}</h3><p>完成标准：{{data.draft.completion_criterion}}</p><p>{{data.draft.kind==='quantitative'?'量化 · 目标值 '+data.draft.target_value:'定性目标'}}</p><h3>将创建的任务</h3><p v-if="!data.draft.proposed_tasks.length">无新增任务</p><ul><li v-for="(task,index) in data.draft.proposed_tasks" :key="index">{{task.title}} · 计划 {{task.planned_date||'未设置'}} · 到期 {{task.due_at||'未设置'}}</li></ul><h3>将修改的任务</h3><p v-if="!data.draft.task_changes.length">无任务变更</p><ul><li v-for="(change,index) in data.draft.task_changes" :key="index">{{data.tasks.find(t=>t.id===change.task_id)?.title||change.task_id}}<span v-if="change.status!==undefined"> · 状态 {{status(change.status)}}</span><span v-if="change.planned_date!==undefined"> · 计划 {{change.planned_date||'清空'}}</span><span v-if="change.due_at!==undefined"> · 到期 {{change.due_at||'清空'}}</span></li></ul><a-space wrap><a-button type="primary" :disabled="busy" @click="confirmOpen=true">确认草稿</a-button><a-button :loading="busy" @click="cancel">取消草稿</a-button></a-space></section>
  <GoalAuditTrail :events="data.audit_events" :busy="busy" @undo="id=>run('goals/undo',{event_id:id},'已退回并记录新日志')"/>
  </div>
- <a-modal v-model:visible="confirmOpen" title="确认目标与全部任务变更" :footer="false"><p>确认后将创建上述目标和新增任务，并应用列出的任务状态、计划执行日及到期时间变更。取消此对话框不会更改正式内容。</p><a-space wrap><a-button type="primary" :loading="busy" @click="confirm">确认并应用全部变更</a-button><a-button :disabled="busy" @click="confirmOpen=false">返回检查</a-button></a-space></a-modal></template>
+ <a-modal v-model:visible="confirmOpen" title="确认目标与全部任务变更" :footer="false"><p>确认后应用下列全部变更。取消此对话框不会更改正式内容。</p><p v-if="error" role="alert">{{error}}</p><ul><li v-for="(effect,n) in data?.draft?.effects" :key="n">{{effect}}</li></ul><a-space wrap><a-button type="primary" :loading="busy" @click="confirm">{{verifying?'核实应用结果':'确认并应用全部变更'}}</a-button><a-button :disabled="busy" @click="confirmOpen=false">返回检查</a-button></a-space></a-modal></template>
 </template>
 <style scoped>
 fieldset{border:0;min-width:0;padding:0;margin:0}select,input{max-width:100%;min-width:0;min-height:40px}select{display:block;width:100%}

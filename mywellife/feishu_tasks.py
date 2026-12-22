@@ -5,6 +5,14 @@ from .task_management import StaleTaskError
 
 class FeishuTasks:
     schemas = {
+        'task-create': ('title','description','project_id','planned_date','due_at','tag_ids'),
+        'task-edit': ('id','version','title','description','project_id','planned_date','due_at','tag_ids'),
+        'project-create': ('title','purpose','expected_outcome'),
+        'project-edit': ('id','tree','title','purpose','expected_outcome'),
+        'idea-edit': ('id','text','revision'),
+        'postpone': ('id','version','choice','custom','move_due'),
+        'rule-hold': ('id','day'), 'rule-resume': ('id','day'),
+        'web.query': ('kind','id'),
         'idea': ('text',), 'idea-task': ('id',),
         'idea-project': ('id', 'title', 'purpose', 'expected_outcome'),
         'project-task': ('id', 'title'), 'project-complete': ('id', 'confirmed'),
@@ -41,7 +49,9 @@ class FeishuTasks:
                 if type(value) is not int or value <= 0: raise ValueError('Invalid identifier')
             elif key == 'project_id':
                 if value is not None and (type(value) is not int or value <= 0): raise ValueError('Invalid project')
-            elif key in ('confirmed', 'immediate_response'):
+            elif key=='tag_ids':
+                if type(value)is not list or any(type(i)is not int or i<1 for i in value):raise ValueError()
+            elif key in ('confirmed', 'immediate_response','move_due'):
                 if type(value) is not bool: raise ValueError('Invalid confirmation')
             elif not isinstance(value, str) or len(value) > 10000 or any(ord(c) < 32 and c not in '\n\t\r' for c in value):
                 raise ValueError('Invalid text')
@@ -50,7 +60,7 @@ class FeishuTasks:
         tm = self.tm
         fields = ('id', 'title', 'description', 'status', 'source_idea_id', 'project_id',
                   'planned_date', 'due_at', 'completed_at', 'created_at', 'maintenance_rule_id',
-                  'value_basis', 'immediate_response', 'priority_override', 'next_action', 'deleted_at')
+                  'value_basis', 'immediate_response', 'priority_override', 'next_action', 'deleted_at','tag_ids','resume_date','estimate_minutes')
         result = {key: task.get(key) for key in fields}
         result.update(version=tm.daily_plan_task_version(task['id']), priority=tm.get_task_priority(task, now),
                       overdue=tm.is_task_overdue(task, now.replace(tzinfo=None)), conflict=tm.has_schedule_conflict(task))
@@ -59,6 +69,16 @@ class FeishuTasks:
     def query(self, action, payload, now):
         self.validate(action, payload)
         tm = self.tm
+        if action=='web.query':
+            i=payload['id']
+            if payload['kind']=='project':
+                tm.get_project(i)
+                path=f'/projects/{i}/'
+            elif payload['kind'] in ('task','bulk-delete'):
+                tm.get_task(i)
+                path=f'/tasks/{i}/'
+            else:raise ValueError()
+            return dict(path=path,message='登录网页后核对范围并操作')
         if action == 'audit.query': return {'events': tm.list_audit_events(payload.get('id'))}
         if action == 'statistics.query':
             from .dashboard_pages import dashboard_sections
@@ -75,8 +95,9 @@ class FeishuTasks:
         if action != 'workspace.query': raise ValueError('Query required')
         tm.get_daily_plan(now.date().isoformat(), now=now)
         project_fields = ('id', 'title', 'purpose', 'expected_outcome', 'source_idea_id', 'status', 'completed_at')
-        rule_fields = ('id', 'title', 'frequency', 'day_of_month', 'lead_days', 'first_due_date', 'interval_days', 'next_due_date', 'paused')
-        return {'ideas': [{'id': i['id'], 'text': i['text']} for i in tm.list_ideas()],
+        rule_fields = ('id', 'title', 'frequency', 'day_of_month', 'lead_days', 'first_due_date', 'interval_days', 'next_due_date', 'paused','resume_day','terminated','due_time','weekdays','month_days')
+        return {'tree':tm.project_tree_version(),'tags':tm.list_tags(),
+                'ideas': [tm.idea_view(i) for i in tm.list_ideas()],
                 'tasks': [self.task(t, now) for t in tm.list_tasks()],
                 'deleted': [self.task(t, now) for t in tm.list_deleted_tasks()],
                 'projects': [{k: p.get(k) for k in project_fields} for p in tm.list_projects()],
@@ -87,16 +108,12 @@ class FeishuTasks:
                 'urgency_threshold_hours': tm.get_urgency_threshold(), 'settings': tm.get_daily_plan_settings()}
 
     def needs_confirmation(self, action, payload, now):
-        if action in self.creations or action.startswith('rule-'): return True
-        if action in ('status', 'delete', 'restore', 'edit', 'plan'):
-            return bool(self.tm.get_task(payload['id']).get('maintenance_rule_id'))
-        if action == 'undo': return True
-        return False
+        return not action.endswith('.query')
 
     def preview(self, action, payload, now):
         result = {'action': action, 'fields': dict(payload)}
         rule_id = payload.get('id') if action.startswith('rule-') else None
-        if action in ('status', 'delete', 'restore', 'edit', 'plan'):
+        if action in ('status', 'delete', 'restore', 'edit', 'plan','task-edit','postpone'):
             rule_id = self.tm.get_task(payload['id']).get('maintenance_rule_id')
         if action == 'undo':
             event = next((e for e in self.tm.list_audit_events() if e['id'] == payload['event_id']
@@ -123,13 +140,25 @@ class FeishuTasks:
             if bool(task.get('deleted_at')) != (action == 'restore') or p['version'] != tm.daily_plan_task_version(p['id']):
                 raise StaleTaskError('Stale task')
         result = None
-        if action == 'idea': result = tm.create_idea(p['text'])
+        if action=='task-create':result=tm.create_task(**p,created_at=now.isoformat())
+        elif action=='task-edit':result=tm.edit_task(p['id'],**{k:v for k,v in p.items() if k!='id'})
+        elif action=='project-create':result=tm.create_project(**p)
+        elif action=='project-edit':
+            if tm.get_project(p['id']).get('deleted_at'):raise ValueError()
+            result=tm.edit_project(p['id'],p['tree'],p['title'],purpose=p['purpose'],expected_outcome=p['expected_outcome'])
+        elif action=='idea-edit':
+            if tm.idea_view(tm.live_idea(p['id']))['revision']!=p['revision']:raise StaleTaskError()
+            result=tm.change_idea(p['id'],'edit',now,text=p['text'])
+        elif action=='postpone':result=tm.postpone(p['id'],now,p['choice'],p['custom'],p['move_due'])
+        elif action in ('rule-hold','rule-resume'):
+            result=tm.rule_action(p['id'],'pause' if action=='rule-hold' else 'resume',now,p['day'])
+        elif action == 'idea': result = tm.create_idea(p['text'],now.isoformat())
         elif action == 'idea-task': result = tm.create_task_from_idea(p['id'], now.isoformat())
         elif action == 'idea-project': result = tm.create_project_from_idea(p['id'], p['title'], p['purpose'], p['expected_outcome'])
         elif action == 'project-task': result = tm.create_project_task(p['id'], p['title'], now.isoformat())
         elif action == 'project-complete': result = tm.complete_project(p['id'], p['confirmed'], now.isoformat())
         elif action == 'project-reopen': result = tm.reopen_project(p['id'])
-        elif action == 'status': result = tm.set_task_status(p['id'], p['status'], now.isoformat())
+        elif action == 'status': result = tm.transition(p['id'],p['status'],now,confirmed=True)
         elif action == 'priority-inputs': result = tm.save_task_priority_inputs(p['id'], p['value_basis'], p['immediate_response'])
         elif action == 'priority-override': result = tm.save_task_priority_override(p['id'], p['priority_override'])
         elif action == 'next-action': result = tm.save_task_next_action(p['id'], p['next_action'])
@@ -139,8 +168,8 @@ class FeishuTasks:
         elif action == 'monthly-rule': result = tm.create_maintenance_rule(p['title'], p['day_of_month'], p['lead_days'])
         elif action == 'completion-rule': result = tm.create_completion_maintenance_rule(p['title'], p['first_due_date'], p['interval_days'], p['lead_days'])
         elif action == 'rule-edit': result = tm.update_maintenance_rule(p['id'], **{k: p[k] for k in ('title', 'day_of_month', 'lead_days', 'first_due_date', 'interval_days')})
-        elif action == 'rule-pause': result = tm.pause_completion_maintenance_rule(p['id'])
-        elif action == 'rule-next': result = tm.set_completion_maintenance_next_due_date(p['id'], p['next_due_date'])
+        elif action == 'rule-pause': result = tm.rule_action(p['id'],'pause',now)
+        elif action == 'rule-next': result = tm.set_completion_maintenance_next_due_date(p['id'], p['next_due_date'],now)
         elif action == 'edit': result = tm.edit_task(p['id'], p['version'], p['title'], p['description'], p['project_id'], p['planned_date'], p['due_at'])
         elif action == 'plan':
             if p['plan_date'] != now.date().isoformat() or p['action'] not in ('add', 'remove', 'complete', 'undo'): raise ValueError('Invalid plan action')

@@ -17,10 +17,11 @@ def request_model_content(configuration, purpose, data, system_prompt=None):
             "仅输出 JSON，字段为 title、completion_criterion、kind、target_value、"
             "proposed_tasks、task_changes。kind 只能是 quantitative 或 qualitative；"
             "proposed_tasks 项包含 title、planned_date、due_at；task_changes 项包含 "
-            "task_id，并可包含 status、planned_date、due_at。没有建议时返回空数组。"
+            "task_id，可包含 status、planned_date、due_at、project_id（移动）、link（关联）或 delete（删除）。"
+            "按 mode 区分新目标、分解既有目标、想法提取任务或项目。想法不修改已有任务，项目使用标题和完成标准。没有建议时返回空数组。"
         ),
         "daily_summary": (
-            "你是个人每日总结助手。只根据提供的数据输出纯文本总结，最多 200 字，"
+            "你是个人每日总结助手。只根据提供的数据输出纯文本总结，最多 2000 字，"
             "依次涵盖当日完成重点、待跟进事项及有变化的目标进度。不要输出 JSON，"
             "不要补充数据中没有的事实。"
         ),
@@ -155,6 +156,16 @@ def validate_goal_draft(draft):
                 validated_change[field] = str(change[field])
         if "status" in validated_change and validated_change["status"] not in STATUS_LABELS:
             raise AIModelError("A proposed task change has an unknown status")
+        if set(change)-{'task_id','status','planned_date','due_at','project_id','link','delete'}:
+            raise AIModelError('Unknown field')
+        for flag in ('link','delete'):
+            if flag in change:
+                if change[flag] is not True:raise AIModelError('Invalid choice')
+                validated_change[flag]=True
+        if 'project_id' in change:
+            i=change['project_id']
+            if i is not None and (type(i)is not int or i<1):raise AIModelError('Invalid move')
+            validated_change['project_id']=i
         validate_task_schedule(validated_change)
         validated_changes.append(validated_change)
     return {
@@ -176,40 +187,28 @@ def generate_goal_draft(
     notes,
     include_attachments,
     attachment_text,
-    model_id=None,
+    model_id=None, mode='goal', source=0,
 ):
-    configuration = task_management.get_ai_model(model_id)
-    if configuration is None:
-        raise AIModelError("No model is configured")
-    if period_type not in ("week", "month"):
-        raise ValueError("Unknown goal period type")
-    data = {
-        "period_type": period_type,
-        "period": period.strip(),
-        "tasks": [
-            {"id": task["id"], "title": task["title"], "status": task["status"]}
-            for task in task_management.list_tasks()
-        ],
-        "guidance": guidance.strip(),
-    }
-    if include_notes:
-        data["notes"] = notes
-    if include_attachments:
-        data["attachments"] = [attachment_text]
-    draft = request_chat_completion(configuration, "draft_goal", data)
-    task_ids = {task["id"] for task in task_management.list_tasks()}
-    if any(change["task_id"] not in task_ids for change in draft["task_changes"]):
-        raise AIModelError("The model proposed a change to an unknown task")
-    draft.update(
-        {
-            "period_type": period_type,
-            "period": data["period"],
-            "model_name": configuration["name"],
-            "status": "draft",
-        }
-    )
-    task_management.save_goal_draft(draft)
-    return draft
+    from .proposals import inputs,version,describe,ChangedProposal
+    tm=task_management
+    if not model_id:raise AIModelError("Select a model")
+    with tm.lock:
+        configuration=tm.get_ai_model(model_id)
+        if configuration is None:raise AIModelError("No model is configured")
+        data=inputs(tm,mode,source,period_type,period.strip(),guidance)
+        dependency=version(tm)
+        prior=tm.get_goal_draft()
+    if include_notes:data["notes"]=notes
+    if include_attachments:data["attachments"]=[attachment_text]
+    draft=request_chat_completion(configuration,"draft_goal",data)
+    with tm.lock:
+        if dependency!=version(tm) or prior is not tm.get_goal_draft():raise ChangedProposal()
+        draft.update(period_type=data.get('period_type',period_type),period=data.get('period',''),
+                     model_name=configuration['name'],status='draft',dependency=dependency,source=source,mode=mode)
+        try:draft['effects']=describe(tm,draft)
+        except (KeyError,TypeError,ValueError) as e:raise AIModelError('Invalid proposed effects') from e
+        tm.save_goal_draft(draft)
+        return draft
 
 
 def request_daily_summary_content(configuration, data):
@@ -217,8 +216,8 @@ def request_daily_summary_content(configuration, data):
     if not isinstance(content, str):
         raise AIModelError("The summary response must be text")
     content = content.replace("\r\n", "\n").replace("\r", "\n").strip()
-    if not content or len(content) > 200:
-        raise AIModelError("The summary must contain 1 to 200 characters")
+    if not content or len(content) > 2000:
+        raise AIModelError("The summary must contain 1 to 2000 characters")
     return content
 
 
@@ -229,7 +228,7 @@ def combine_daily_summary_content(content, next_actions, project_suggestion=""):
     if project_suggestion:
         sections.append("建议：" + project_suggestion)
     sections.append(content)
-    return "\n".join(sections)[:200]
+    return "\n".join(sections)[:2000]
 
 
 def generate_project_next_action(task_management, configuration, summary_date=None):

@@ -590,7 +590,7 @@ class AppRequestHandler(StockHTTPMixin, FeishuHandlerMixin, DashboardPagesMixin,
                     return
                 self.send_summary_page(
                     True, summary_date, submitted_content=form.get("content", ""),
-                    error="总结最多 200 字，请缩短后再保存。", status=400,
+                    error="总结最多 2000 字，请精简后保存。", status=400,
                 )
                 return
             self.redirect(path)

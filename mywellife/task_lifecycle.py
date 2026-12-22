@@ -84,6 +84,7 @@ class TaskLifecycle:
         task.setdefault('postponements',[]).append(dict(
             at=local(now).isoformat(),old_plan=task.get('planned_date',''),old_due=old_due,
             planned_date=planned,due_at=due))
+        task.setdefault('postponed_days',[]).append(today.isoformat())
         task.update(planned_date=planned,due_at=due)
         return task
 

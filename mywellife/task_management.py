@@ -1168,46 +1168,9 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
     def get_goal_draft(self):
         return self.data["goal_draft"]
 
-    @audited('confirm', 'goal_draft')
-    def confirm_goal_draft(self, changed_at=None):
-        with self.lock:
-            draft = self.get_goal_draft()
-            if draft is None or draft.get("status") != "draft":
-                raise ValueError("The goal draft has already been confirmed")
-            goal = self.create_goal(
-                draft["period_type"],
-                draft["period"],
-                draft["title"],
-                draft["completion_criterion"],
-                draft["kind"],
-                draft["target_value"],
-            )
-            for proposed_task in draft["proposed_tasks"]:
-                task = {
-                    "id": self.data["next_task_id"],
-                    "title": proposed_task["title"],
-                    "status": "todo",
-                    "source_idea_id": None,
-                    "created_at": changed_at or datetime.now().isoformat(),
-                    "planned_date": proposed_task["planned_date"],
-                    "due_at": proposed_task["due_at"],
-                }
-                self.data["next_task_id"] += 1
-                self.data["tasks"].append(task)
-                goal["task_ids"].append(task["id"])
-            for change in draft["task_changes"]:
-                task = self.get_task(change["task_id"])
-                for field in ("status", "planned_date", "due_at"):
-                    if field not in change:
-                        continue
-                    if field == "status":
-                        self.set_task_status(task["id"], change[field], changed_at)
-                    else:
-                        task[field] = change[field]
-            draft["status"] = "confirmed"
-            draft["goal_id"] = goal["id"]
-            self.save()
-            return goal
+    def confirm_goal_draft(self,changed_at=None,platform='web',choices=None):
+        from .proposals import apply
+        return apply(self,changed_at,platform,choices)
 
     @journal('create_maintenance_rule')
     def create_maintenance_rule(self, title, day_of_month, lead_days):
@@ -1802,9 +1765,11 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
     @audited('edit', 'summary', recover=True)
     def save_summary(self, summary_date, content):
         content = content.replace("\r\n", "\n").replace("\r", "\n")
-        if len(content) > 200:
-            raise ValueError("Summary content is limited to 200 characters")
+        if len(content) > 2000:
+            raise ValueError("总结最多 2000 字，请精简后保存")
         with self.lock:
+            if self.has_summary(summary_date) and self.get_summary(summary_date)!=content:
+                self.data.setdefault('summary_versions',{}).setdefault(summary_date,[]).append(self.get_summary(summary_date))
             self.data["summaries"][summary_date] = content
             self.data["summary_states"][summary_date] = {
                 "status": "saved",

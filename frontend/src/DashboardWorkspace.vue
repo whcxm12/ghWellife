@@ -5,12 +5,14 @@ import { request } from './api'
 import { basePath } from './main'
 import type { Section } from './module-pages'
 import type { Goal } from './goals'
+import DashboardQueues from './DashboardQueues.vue'
 import TodayWorkspace from './TodayWorkspace.vue'
 import ModuleSections from './ModuleSections.vue'
 
 defineProps<{csrf:string}>()
 type SummaryGoal = Pick<Goal,'id'|'title'|'kind'|'actual_value'|'target_value'|'period_type'|'progress'>
 interface Overview {
+  queues:Record<string,{id:number;title:string;detail:string}[]>
   modules: Section[]
   goals: SummaryGoal[]
   portfolio: {count:number;cash:string;repo_occupied:string;total_assets:string|null;
@@ -18,8 +20,8 @@ interface Overview {
 }
 const data = ref<Overview>()
 const error = ref('')
-const periods = computed(()=>['week','month'].map(key=>({
-  key, title:key==='week'?'本周目标':'本月目标',
+const periods = computed(()=>['week','month','day'].map(key=>({
+  key, title:key==='week'?'本周目标':key==='day'?'今日目标':'本月目标',
   goals:data.value?.goals.filter(g=>g.period_type===key)??[]
 })))
 const portfolio = computed(()=>data.value?.portfolio)
@@ -28,19 +30,17 @@ function amount(value:string|null) {
   const [whole,cents]=value.split('.')
   return '¥'+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(cents?'.'+cents:'')
 }
-function ratio(goal:SummaryGoal) {
-  return Math.max(0,Math.min(1,Number(goal.actual_value||0)/Number(goal.target_value)))
-}
+
 async function load(){
   error.value=''
   try { data.value=await request<Overview>(basePath,'dashboard') }
-  catch(e){ error.value=(e as Error).message }
+  catch(e){ data.value=undefined;error.value=(e as Error).message }
 }
 onMounted(load)
 </script>
 <template>
   <a-alert v-if="error" type="error" role="alert">{{error}} <a-button @click="load">重新加载概览</a-button></a-alert>
-  <TodayWorkspace :csrf="csrf" overview>
+  <TodayWorkspace :csrf="csrf" overview @changed="load">
     <template #metrics>
       <router-link class="summary-card" to="/goals/week/">
         <span class="summary-icon goal-icon"><IconTrophy/></span><span>本周目标</span>
@@ -55,6 +55,7 @@ onMounted(load)
     </template>
     <template #side>
       <aside v-if="data" class="workspace-side goals-aside" aria-label="目标进度">
+        <DashboardQueues :groups="data.queues"/>
         <section v-for="period in periods" :key="period.key" class="surface">
           <div class="spread"><h2><IconTrophy/> {{period.title}}</h2>
             <router-link :to="'/goals/'+period.key+'/'">查看 <IconRight/></router-link>
@@ -64,8 +65,7 @@ onMounted(load)
           </p>
           <router-link class="goal-item" v-for="goal in period.goals" :key="goal.id"
               :to="'/goals/'+goal.id+'/'" :title="goal.progress">
-            <div class="spread"><b>{{goal.title}}</b><span class="muted">{{goal.kind==='qualitative'||!Number(goal.target_value)?goal.progress:(goal.actual_value||'未登记')+' / '+goal.target_value}}</span></div>
-            <a-progress v-if="goal.kind!=='qualitative' && Number(goal.target_value)" :percent="ratio(goal)" :show-text="false" :aria-label="goal.progress"/>
+            <div class="spread"><b>{{goal.title}}</b><span class="muted">{{goal.progress}}</span></div>
           </router-link>
         </section>
       </aside>

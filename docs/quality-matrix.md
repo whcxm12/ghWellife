@@ -67,6 +67,10 @@
 |AC-61|P03|R3 R7|TM31|九级顺序、容量、已移出保护、昨日重排与分区|task_history.ordered test_task_history.test_nine_levels test_task_history.test_capacity test_task_history.test_new_required_after_initial_plan|
 |AC-62|P03 P06|R3 R7|TM32|按投入日和任务去重，分类独立统计、超量与历史数据提示|task_ledger.totals test_task_ledger.test_workload|
 |AC-63|P07|R3 R7|TM36|本人变更明细、跨对象版本保护与安全撤回|task_ledger.changes workbench.check_model_changes test_task_ledger.test_owner_history test_task_ledger.test_dependency test_task_ledger.test_prior_owner test_task_ledger.test_settled_hours_and_correction_log test_feishu_models.test_public_edit_audit_and_restart_undo_preserve_credential|
+|AC-64|P02|R1 R3|TM33|首页目标进度、六组条件下钻及返回|task_assistance.overview test_task_assistance.test_dashboard workbench.check_dashboard|
+|AC-65|P06|R3 R7|TM34|计划内外执行、旧稿、两千字及切日保护|task_assistance.writing test_task_assistance.test_summary test_task_assistance.test_statistics test_task_assistance.test_progress_changes|
+|AC-66|P05|R3 R7|TM37|五周期建议、目标分解、想法转化和整组复核|task_assistance.proposal test_task_assistance.test_proposal|
+|AC-67|P04.2|R3 R7|TM39|飞书隔离命令、回执重放和登录回跳|task_assistance.bridge test_task_assistance.test_bridge test_feishu_tasks.test_original_workspace_actions_and_plan_fields_share_domain_results|
 
 ## 使用边界
 

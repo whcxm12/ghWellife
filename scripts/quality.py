@@ -22,8 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / 'docs/quality-matrix.md'
 BROWSER = ROOT / 'test/browser'
 SUITES = ('workbench', 'authentication', 'recovery', 'permissions', 'network_failures',
-          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch', 'task_extensions', 'task_workflows', 'task_planning', 'task_recovery', 'task_cycle', 'task_history', 'task_ledger')
+          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch', 'task_extensions', 'task_workflows', 'task_planning', 'task_recovery', 'task_cycle', 'task_history', 'task_ledger', 'task_assistance')
 VARIANTS = {
+    'task_assistance.bridge': ['1440', '768', '390', '320'],
+    'task_assistance.overview': ['1440', '768', '390', '320'],
+    'task_assistance.writing': ['1440', '768', '390', '320'],
+    'task_assistance.proposal': ['1440', '768', '390', '320'],
     'task_ledger.totals': ['1440', '768', '390', '320'],
     'task_ledger.changes': ['1440', '768', '390', '320'],
     'task_history.history': ['1440', '768', '390', '320'],

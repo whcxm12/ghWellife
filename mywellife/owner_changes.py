@@ -100,6 +100,8 @@ def capture(tm,before):
                 'date':dict(before=None,after=c['day'])}))
         restricted=True
     if not rows:return
+    from .day_review import record_progress
+    if any(row['kind'] in ('project','goal','task') for row in rows):record_progress(tm,before,events[-1])
     keys={(r['kind'],r['object_id']) for r in rows}
     prior={ref for k in keys for ref in dependencies(k[0],old.get(k,{}))}
     simple=bool(created and len(rows)==1 and created[0][0]!='daily_plan'

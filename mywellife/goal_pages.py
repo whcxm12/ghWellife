@@ -1,8 +1,11 @@
 """Explicit goal and summary browser contracts; model requests remain in ai.py."""
+from .project_state import approval,ReopenRequired
+from .proposals import ChangedProposal
+from .day_review import statistics
 from .day_targets import DayConfirmation
 from datetime import datetime, date
 from urllib.parse import parse_qs, urlsplit
-import hashlib, json
+import hashlib, json, re
 from .goal_work import work_version
 from .task_api import BEIJING
 from .goal_periods import goal_view
@@ -16,6 +19,7 @@ DRAFT_FIELDS=('period_type','period','title','completion_criterion','kind','targ
 def draft_view(draft):
     if not draft: return None
     result={k:draft.get(k) for k in DRAFT_FIELDS}
+    result.update(mode=draft.get('mode','goal'),effects=draft.get('effects',[]))
     result['proposed_tasks']=[{k:t.get(k,'') for k in ('title','planned_date','due_at')} for t in draft.get('proposed_tasks',[])]
     result['task_changes']=[{k:t[k] for k in ('task_id','status','planned_date','due_at') if k in t} for t in draft.get('task_changes',[])]
     result['version']=hashlib.sha256(json.dumps(draft,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
@@ -34,7 +38,7 @@ class GoalPagesMixin:
                 models=[{'id':m['id'],'name':m['name']} for m in tm.list_ai_models()]
                 if path.endswith('/goals'):
                     today=self.goal_now().date().isoformat()
-                    result={'work_version':work_version(tm),'projects':[{k:p.get(k) for k in ('id','title','parent_project_id')} for p in tm.list_projects()],'revision':str(tm.data.get('goal_edit_revision',0)),'periods':tm.get_goal_period_context(self.goal_now()),'models':models,
+                    result={'ideas':[{'id':i['id'],'text':i['text']} for i in tm.list_ideas()],'work_version':work_version(tm),'projects':[{k:p.get(k) for k in ('id','title','parent_project_id')} for p in tm.list_projects()],'revision':str(tm.data.get('goal_edit_revision',0)),'periods':tm.get_goal_period_context(self.goal_now()),'models':models,
                         'removed_goals':[g['id'] for g in tm.data['goals'] if g.get('deleted_at')],
                         'goals':[{**{k:g[k] for k in GOAL_FIELDS},'project_ids':g.get('project_ids',[]),**tm.goal_projection(g,today)} for g in tm.list_goals()],
                         'tasks':[{k:t.get(k) for k in ('id','title','status','project_id')} for t in tm.list_tasks()], 'draft':draft_view(tm.get_goal_draft())}
@@ -44,7 +48,9 @@ class GoalPagesMixin:
                     if date.fromisoformat(selected).isoformat()!=selected:raise ValueError()
                     state=tm.get_summary_state(selected)
                     minutes=sum(row['minutes'] for t in tm.data['tasks'] for row in t.get('effort',[]) if row['day']==selected)
-                    result={'workload':tm.workload(selected,self.goal_now().date().isoformat()),'effort_minutes':minutes or None,'date':selected,'content':tm.get_summary(selected),'state':{k:state[k] for k in ('status','source','model_name') if k in state},
+                    result={'statistics':statistics(tm,selected,self.goal_now().date().isoformat(),self.goal_now()),
+                            'versions':tm.data.get('summary_versions',{}).get(selected,[]),
+                            'workload':tm.workload(selected,self.goal_now().date().isoformat()),'effort_minutes':minutes or None,'date':selected,'content':tm.get_summary(selected),'state':{k:state[k] for k in ('status','source','model_name') if k in state},
                             'generation_time':tm.get_daily_summary_generation_time(),'before_generation':tm.is_before_daily_summary_generation(selected,self.goal_now()),'models':models}
             result['audit_events'] = [e for e in tm.list_audit_events() if e['module'] == ('goals' if path.endswith('/goals') else 'summaries')]
             self.send_json(result,include_body=include_body)
@@ -62,9 +68,17 @@ class GoalPagesMixin:
         if not self.is_signed_in():self.send_json({'error':'unauthenticated'},401);return True
         action=path[len(prefix):];tm=self.task_management
         try:
-            data=self.read_json(size_status=413,size_error='request_size',content_error='请求必须使用 JSON。',invalid_error='保存失败，请检查周期、必填内容、数值及字数（总结最多 200 字）。')
+            data=self.read_json(size_status=413,size_error='request_size',content_error='请求必须使用 JSON。',invalid_error='保存失败，请检查周期、必填内容、数值及字数（总结最多 2000 字，请精简后保存）。')
             if data is None:return True
             if not self.require_api_csrf(data):return True
+            request_id=data.pop('request_id','') if action in ('summary/save','goals/confirm') else ''
+            if not isinstance(request_id,str) or request_id and not re.fullmatch('[a-f0-9]{32}',request_id):raise ValueError()
+            mode,source='goal',0
+            if action=='goals/draft':
+                mode=data.pop('mode','goal')
+                source=data.pop('source',0)
+                if type(source)is not int or source<0:raise ValueError()
+            reopen=data.pop('reopen_version','') if action=='goals/confirm' else ''
             choices=data.pop('day_decisions',None)
             fields={
                 'goals/create':('period_type','period','title','completion_criterion','kind','target_value','monthly_goal_id'),
@@ -85,13 +99,19 @@ class GoalPagesMixin:
             tm.settle_goals(self.goal_now())
             if action=='goals/draft':
                 # Existing service constructs the minimal model payload and validates proposals.
-                generate_goal_draft(tm,data['period_type'],data['period'],data['guidance'],data['include_notes'],data['notes'],data['include_attachments'],data['attachment_text'],data['model_id'])
+                generate_goal_draft(tm,data['period_type'],data['period'],data['guidance'],data['include_notes'],data['notes'],data['include_attachments'],data['attachment_text'],data['model_id'],mode,source)
                 self.send_json({'draft':draft_view(tm.get_goal_draft())});return True
             if action=='summary/draft':
                 content,model=generate_summary_draft(tm,data['date'],data['model_id'])
                 tm.record_summary_draft(data['date'])
                 self.send_json({'content':content,'model_name':model});return True
-            with tm.lock:
+            with tm.lock, approval(reopen,self.goal_now()), tm.business_transaction():
+                if request_id:
+                    fingerprint=hashlib.sha256(json.dumps([action,{k:data[k] for k in fields}],sort_keys=True).encode()).hexdigest()
+                    receipts=tm.data.setdefault('workspace_receipts',{})
+                    if request_id in receipts:
+                        if receipts[request_id]['fingerprint']!=fingerprint:raise ValueError()
+                        self.send_json({'saved':True,'id':receipts[request_id]['id']});return True
                 if action=='goals/create':result={'goal_id':tm.create_goal(**{k:data[k] for k in fields})['id']}
                 elif action=='goals/progress':tm.save_goal_progress(data['id'],data['actual_value'],data['achieved'],self.goal_now().isoformat());result={'saved':True}
                 elif action=='goals/link':
@@ -105,7 +125,7 @@ class GoalPagesMixin:
                     if not draft or draft['status']!='draft' or data['version']!=draft['version']:
                         self.send_json({'error':'草稿已变更或已处理，请刷新后重试。'},409);return True
                     if action=='goals/cancel':tm.save_goal_draft(None);result={'cancelled':True}
-                    else:result={'goal_id':tm.confirm_goal_draft(self.goal_now().isoformat())['id']}
+                    else:result={'goal_id':tm.confirm_goal_draft(self.goal_now().isoformat(),choices=choices)['id']}
                 elif action=='goals/undo':
                     try:tm.undo_goal_edit(data['event_id'])
                     except ValueError:
@@ -115,9 +135,14 @@ class GoalPagesMixin:
                 elif action=='summary/cancel':tm.record_summary_draft(data['date'],'cancel_draft');result={'cancelled':True}
                 elif action=='summary/save':tm.save_summary(data['date'],data['content']);result={'saved':True}
                 else:tm.save_daily_summary_generation_time(data['generation_time']);result={'saved':True}
+                if request_id:
+                    result['id']=result.get('goal_id')
+                    receipts[request_id]=dict(fingerprint=fingerprint,id=result['id'])
             self.send_json(result)
+        except ReopenRequired as exc:self.send_json(exc.response(),409)
+        except ChangedProposal:self.send_json({'error':'关联记录已更新，整组未执行。请重新生成并核对差异。'},409)
         except DayConfirmation as exc:self.send_json({'error':'day_confirmation','items':exc.items},409)
         except AIModelError:self.send_json({'error':'模型暂不可用或返回内容无效，输入已保留，请重试或手工填写。'},502)
         except KeyError:self.send_json({'error':'目标、任务或模型不存在，请刷新。'},404)
-        except (ValueError,TypeError,UnicodeError,OverflowError,RecursionError):self.send_json({'error':'保存失败，请检查周期、必填内容、数值及字数（总结最多 200 字）。'},400)
+        except (ValueError,TypeError,UnicodeError,OverflowError,RecursionError):self.send_json({'error':'保存失败，请检查周期、必填内容、数值及字数（总结最多 2000 字，请精简后保存）。'},400)
         return True

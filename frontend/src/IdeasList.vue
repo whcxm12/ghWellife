@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useRoute} from 'vue-router'
 import {computed,ref,watch} from 'vue'
 import type {IdeaRecord,Workspace} from './tasks-workspace'
 const props=defineProps<{data:Workspace;busy:boolean;recycle?:boolean}>()
@@ -23,6 +24,11 @@ watch(pages,n=>{page.value=Math.min(page.value,n)})
 function open(i:IdeaRecord){
  current.value=current.value===i.id?0:i.id;text.value=i.text;target.value=null
 }
+const route=useRoute()
+watch(()=>route.query.idea,id=>{
+ const i=props.data.idea_records.find(v=>!v.deleted_at&&v.id===Number(id))
+ if(i&&!props.recycle){f.value.state='';f.value.q=i.text;current.value=i.id;text.value=i.text}
+},{immediate:true})
 function change(item:IdeaRecord,operation:string){
  if(operation==='delete'&&!window.confirm('确认将想法移入回收站？已转化的任务与项目都会保留。'))return
  const fields={id:item.id,revision:item.revision,operation,target:target.value,text:text.value}

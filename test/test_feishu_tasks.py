@@ -151,7 +151,7 @@ class FeishuTasksTests(unittest.TestCase):
         self.saved('rule-edit', dict(id=rule, title='虚构改维护', day_of_month='', lead_days='0', first_due_date=today, interval_days='8'))
         self.saved('rule-pause', {'id': rule})
         self.assertTrue(self.tm.get_maintenance_rule(rule)['paused'])
-        self.saved('rule-next', dict(id=rule, next_due_date=today))
+        self.saved('rule-next', dict(id=rule, next_due_date=(now.date()+timedelta(days=1)).isoformat()))
         self.assertFalse(self.tm.get_maintenance_rule(rule)['paused'])
         self.saved('rule-edit', dict(id=monthly, title='虚构月维护改', day_of_month='15', lead_days='2', first_due_date='', interval_days=''))
         self.saved('edit', dict(self.version(task['id']), title='虚构维护说明改', description='虚构说明',

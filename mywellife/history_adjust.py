@@ -33,7 +33,7 @@ def settle_plans(tm,today):
             other={t['id'] for t in tm.data['tasks'] if tm.effort_minutes(t['id'],day) is not None}
             for i in set(plan['task_ids']+plan['target_ids'])|other:
                 task=tm.get_task(i)
-                rows[str(i)]=dict(estimate_minutes=task.get('estimate_minutes'),title=task['title'],status=task['status'],weight=task.get('weight') or 1,
+                rows[str(i)]=dict(due_at=task.get('due_at',''),estimate_minutes=task.get('estimate_minutes'),title=task['title'],status=task['status'],weight=task.get('weight') or 1,
                     tags=[tags[k] for k in task.get('tag_ids',[]) if k in tags],
                     minutes=tm.effort_minutes(i,day))
             plan['task_snapshots']=rows

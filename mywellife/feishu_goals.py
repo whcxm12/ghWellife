@@ -37,8 +37,8 @@ class GoalCommands:
                 raise ValueError('字段格式或长度无效。')
         if 'date' in payload and date.fromisoformat(payload['date']).isoformat() != payload['date']:
             raise ValueError('日期无效。')
-        if action == 'summary.save' and len(payload['content']) > 200:
-            raise ValueError('总结最多 200 字。')
+        if action == 'summary.save' and len(payload['content']) > 2000:
+            raise ValueError('总结最多 2000 字，请精简后保存。')
 
     def needs_confirmation(self, action, payload, now):
         self.validate(action, payload)
@@ -111,7 +111,7 @@ class GoalCommands:
                 return {'draft': draft_view(tm.get_goal_draft())}
             elif action == 'goals.confirm':
                 self._draft(payload['version'])
-                return {'goal_id': tm.confirm_goal_draft(now.isoformat())['id']}
+                return {'goal_id': tm.confirm_goal_draft(now.isoformat(),'feishu')['id']}
             elif action == 'goals.cancel':
                 self._draft(payload['version'])
                 tm.save_goal_draft(None)

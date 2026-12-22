@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { IconMenuFold, IconMenuUnfold, IconApps, IconCheckSquare, IconBarChart, IconSettings, IconBook, IconRight, IconDown, IconDashboard } from '@arco-design/web-vue/es/icon'
 import { request, ACCESS_DENIED_EVENT, SESSION_EXPIRED_EVENT, type Session } from './api'
 import { basePath, router } from './main'
+import DashboardQueues from "./DashboardQueues.vue"
 import DashboardWorkspace from './DashboardWorkspace.vue'
 import FrontendResult from './FrontendResult.vue'
 import GoalsWorkspace from './GoalsWorkspace.vue'
@@ -84,7 +85,7 @@ const password = ref('')
 const isTasks = computed(() => /^\/(?:tasks(?:\/(?:\d+|recycle|settings))?|projects(?:\/\d+)?|maintenance-rules(?:\/\d+)?|ideas(?:\/\d+\/new-project)?)\/$/.test(route.path))
 const current = computed(() => {
   if (isTasks.value) return 'tasks'
-  if (/^\/goals(?:\/(?:\d+|draft|week|month))?\/$/.test(route.path)) return 'goals'
+  if (/^\/goals(?:\/(?:\d+|draft|day|week|month))?\/$/.test(route.path)) return 'goals'
   if (/^\/summaries(?:\/\d{4}-\d{2}-\d{2})?\/$/.test(route.path)) return 'summaries'
   if (/^\/daily-plan\/(?:settings\/)?$/.test(route.path)) return 'daily_plan'
   if (route.path === '/settings/ai/') return 'settings'
@@ -280,6 +281,7 @@ onUnmounted(() => {
         <template v-if="route.path.startsWith('/stock/positions/') && route.path!=='/stock/positions/'"><IconRight/>个股详情</template>
       </nav>
       <FrontendResult v-if="forbidden" :status="403" retry @retry="forbidden=false"/>
+      <DashboardQueues v-else-if="(isTasks||current==='goals')&&['focus','late','soon','pending','ideas','carry'].includes(String(route.query.queue))" :key="route.fullPath"/>
       <TasksWorkspace v-else-if="isTasks" :csrf="session.csrf_token"/>
       <GoalsWorkspace v-else-if="current === 'goals'" :csrf="session.csrf_token"/>
       <SummariesWorkspace v-else-if="current === 'summaries'" :csrf="session.csrf_token"/>

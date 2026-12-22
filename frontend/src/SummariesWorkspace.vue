@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useReceipt} from './use-receipt'
 import {duration} from './tasks'
 // 按实际读到的日期管理总结、草稿与设置。
 import {RequestError} from './api'
@@ -11,6 +12,7 @@ const props=defineProps<{csrf:string}>(),route=useRoute(),router=useRouter()
 const data=ref<SummaryData|null>(null),loading=ref(true),loadError=ref(''),selected=ref(''),content=ref(''),generation=ref(''),model=ref(''),error=ref(''),notice=ref(''),busy=ref(false)
 const settingsOpen=ref(false),settingsStale=ref(false)
 const draft=ref<{content:string;model_name:string}|null>(null)
+const {send,verifying}=useReceipt()
 const length=computed(()=>Array.from(content.value.replace(/\r\n?/g,'\n')).length)
 const requestedDate=computed(()=>route.path.match(/^\/summaries\/(\d{4}-\d{2}-\d{2})\/$/)?.[1]||String(route.query.date||''))
 let readVersion=0
@@ -79,7 +81,9 @@ async function run(action:string,payload:Record<string,unknown>){
  const version=readVersion
  busy.value=true;error.value='';notice.value=''
  try{
-  const result=await goalAction(action,payload,props.csrf)
+  const result=action==='summary/save'
+   ?await send({...payload,csrf_token:props.csrf},action)
+   :await goalAction(action,payload,props.csrf)
   if(version===readVersion)return result
  }catch(e){if(version===readVersion&&!denied(e))error.value=(e as Error).message}
  finally{busy.value=false}
@@ -92,7 +96,9 @@ async function change(action:string,payload:Record<string,unknown>,message:strin
  loadedDate=null
  await readPage(day)
 }
-async function save(){await change('summary/save',{date:data.value!.date,content:content.value},'总结已保存，采用本人最后保存的版本')}
+async function save(){
+ if(length.value>2000){error.value='总结最多 2000 字，请精简后保存';return}
+ await change('summary/save',{date:data.value!.date,content:content.value},'总结已保存，采用本人最后保存的版本')}
 async function generate(){const result=await run('summary/draft',{date:data.value!.date,model_id:model.value});if(result)draft.value=result as unknown as {content:string;model_name:string}}
 async function saveDraft(){
  if(draft.value)await change('summary/save',{date:data.value!.date,content:draft.value.content},'草稿已确认保存为本人版本')
@@ -133,15 +139,30 @@ async function settings(){
  <a-alert v-if="settingsStale" role="alert" type="warning">设置和日志刷新失败，当前输入已保留。<a-button size="small" :loading="busy" @click="reloadSettings">重试读取设置</a-button></a-alert>
  <p v-if="loading" role="status">正在读取每日总结…</p>
  <a-alert v-if="loadError" type="error" role="alert">{{loadError}} <a-button size="small" @click="readPage(retryDate.date,retryDate.navigate)">重试</a-button></a-alert>
- <div v-if="data && !loading" class="review-grid"><section class="summary-panel"><form @submit.prevent="!busy&&readPage(selected,true)"><label for="summary-date">总结日期</label><a-input :disabled="busy" v-model="selected" :input-attrs="{id:'summary-date',type:'date',required:true}"/><a-button html-type="submit" :disabled="busy">查看日期</a-button></form>
+ <div v-if="data && !loading" class="review-grid"><section class="summary-panel"><form @submit.prevent="!busy&&readPage(selected,true)"><label for="summary-date">总结日期</label><a-input :disabled="busy||verifying" v-model="selected" :input-attrs="{id:'summary-date',type:'date',required:true}"/><a-button html-type="submit" :disabled="busy">查看日期</a-button></form>
  <a-alert v-if="datePending" type="warning" role="status">
    当前内容属于 {{data.date}}。请先查看所选日期，再编辑或保存。
    <a-button size="small" @click="keepCurrentDate">返回 {{data.date}}</a-button>
  </a-alert>
  <a-alert v-if="data.state.status==='pending'" type="warning">总结待补：获准模型均不可用，可直接填写或选模型补写草稿。</a-alert><p v-else-if="data.state.source==='manual'">当前采用本人最后保存的版本。</p><p v-else-if="data.state.source==='ai'">由模型 {{data.state.model_name}} 生成；人工保存后采用本人版本。</p><p v-else-if="data.content">已保留原总结，来源未记录。</p><p v-else>{{data.before_generation?'尚未到总结生成时点。':'总结待补，可直接填写。'}}</p>
- <WorkloadPanel :value="data.workload"/>
+ <section aria-label="每日统计">
+  <h2>每日统计</h2>
+  <p v-if="data.statistics.incomplete">历史数据不完整，仅列出可核实的记录。</p>
+  <p>计划 {{data.statistics.planned}} 项 · 计划内完成 {{data.statistics.inside}} · 计划外完成 {{data.statistics.outside}}</p>
+  <p>新增 {{data.statistics.added}} · 延期 {{data.statistics.postponed}} · 取消 {{data.statistics.cancelled}} · 逾期 {{data.statistics.late}}</p>
+  <h3>日目标</h3>
+  <p v-if="!data.statistics.goals.length">暂无记录</p>
+  <p v-for="(g,i) in data.statistics.goals" :key="i">{{g}}</p>
+  <h3>周月目标与项目进度变化</h3>
+  <p v-if="!Object.keys(data.statistics.changes).length">暂无变更记录</p>
+  <p v-for="(row,k) in data.statistics.changes" :key="k">{{k}} · {{row.title}} · {{row.start}} → {{row.end}}</p>
+  <WorkloadPanel :value="data.workload"/>
+ </section>
+ <details v-if="data.versions.length"><summary>查看旧稿（{{data.versions.length}}）</summary>
+  <p v-for="(v,i) in data.versions" :key="i" class="draft-content">{{v}}</p>
+ </details>
  <p>当前信息 · 当日实际投入 · {{duration(data.effort_minutes,'未登记或历史数据不完整')}}</p>
- <form @submit.prevent="save"><label for="summary-content">总结内容（最多 200 字）</label><a-textarea :disabled="readOnly" v-model="content" :auto-size="{minRows:6,maxRows:14}" :textarea-attrs="{id:'summary-content'}"/><p :class="length>200 ? 'over' : ''" aria-live="polite">{{length}} / 200 字</p><a-button html-type="submit" type="primary" :disabled="readOnly" :loading="busy">保存总结</a-button></form></section>
+ <form @submit.prevent="save"><label for="summary-content">总结内容（最多 2000 字）</label><a-textarea :disabled="readOnly||verifying" v-model="content" :auto-size="{minRows:6,maxRows:14}" :textarea-attrs="{id:'summary-content'}"/><p :class="length>2000 ? 'over' : ''" aria-live="polite">{{length}} / 2000 字</p><a-button html-type="submit" type="primary" :disabled="readOnly" :loading="busy">{{verifying?'核实保存结果':'保存总结'}}</a-button></form></section>
  <section class="summary-panel"><h2>补写草稿</h2><p class="muted">草稿不会自动保存。仅使用本人指定模型及原有最小数据范围。</p><form @submit.prevent="generate"><label for="summary-model">总结草稿模型</label><a-select :disabled="readOnly" id="summary-model" aria-label="总结草稿模型" v-model="model" :options="data.models.map(m=>({value:String(m.id),label:m.name}))"/><a-button html-type="submit" :disabled="!model||readOnly" :loading="busy">生成总结草稿</a-button></form>
  <div v-if="draft" class="summary-draft"><h3>尚未保存的草稿 · {{draft.model_name}}</h3><p class="draft-content">{{draft.content}}</p><a-space wrap><a-button type="primary" :disabled="readOnly" :loading="busy" @click="saveDraft">确认保存草稿</a-button><a-button :disabled="readOnly" @click="cancelDraft">取消总结草稿</a-button></a-space></div>
  </section>
