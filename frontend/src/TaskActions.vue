@@ -10,7 +10,7 @@ const following=ref(initial.next_action||''),create=ref(false),move=ref(false),c
 const onHold=computed(()=>['paused','waiting'].includes(status.value))
 const locked=computed(()=>props.task.status==='done'&&props.task.maintenance?.frequency==='completion_based')
 const id=computed(()=>({id:props.task.id,version:props.task.version}))
-const removeTarget=ref(false)
+const removeTarget=ref(false),rejoin=ref(false)
 const extra=ref<number|null>(null)
 const clock=ref('')
 const target=computed(()=>{
@@ -23,16 +23,17 @@ const target=computed(()=>{
 function submit(){
  if(status.value==='cancelled'&&!window.confirm('确认取消任务？将保留历史并退出项目进度。'))return
  const done=status.value==='done'
- emit('act','transition',{...id.value,remove_target:!!props.task.day_target&&['paused','cancelled'].includes(status.value)&&removeTarget.value,status:status.value,confirmed:false,resume_date:onHold.value?resume.value:'',
+ emit('act','transition',{...id.value,rejoin:rejoin.value&&['todo','in_progress'].includes(status.value),remove_target:!!props.task.day_target&&['paused','cancelled'].includes(status.value)&&removeTarget.value,status:status.value,confirmed:false,resume_date:onHold.value?resume.value:'',
   actual:done?actual.value:'',note:done?note.value:'',following:done?following.value:'',create_next:done&&create.value,extra_minutes:done?extra.value:null})
 }
 function restore(){
- if(window.confirm('确认恢复为待办？'))emit('act','status',{...id.value,status:'todo',confirmed:true})
+ if(window.confirm('确认恢复为待办？'))emit('act','status',{...id.value,status:'todo',confirmed:true,rejoin:rejoin.value})
 }
 </script>
 <template>
  <section class="actions">
   <p v-if="task.schedule_conflict">排期冲突 · 当前计划日晚于到期日</p>
+  <label v-if="['waiting','paused','cancelled'].includes(task.status)"><input type="checkbox" v-model="rejoin">恢复时加入今日计划（未选则仅恢复，保留原计划日）</label>
   <h3>执行状态 · {{statusLabel[task.status]}}</h3>
   <p v-if="task.resume_date">自动恢复日 {{task.resume_date}}</p>
   <p v-if="task.completed_at">实际完成 {{task.completed_at.slice(0,16).replace('T',' ')}} · {{task.completion_note||'未填写说明'}}</p>

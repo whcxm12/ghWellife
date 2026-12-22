@@ -62,6 +62,9 @@
 |AC-56|P04.4|R3 R7|TM27|暂停、到期恢复、联动保护与规则回收|task_cycle.pause test_task_cycle.test_pause_and_recover test_task_cycle.test_auto_resume_retains_choice|
 |AC-57|P04.1|R3 R7|TM29|保留查询、重要范围、紧急边界与手动象限|task_cycle.quadrants test_task_cycle.test_priority_ranges|
 |AC-58|P04.1|R3 R7|TM30|日目标与手动移出、恢复及未来计划日选择|task_cycle.day test_task_cycle.test_day_decisions|
+|AC-59|P03 P05 P06 P07|R3 R7|TM22|跨日影响、差异确认、局部更正、历史记录与版本保护|task_history.history test_task_history.test_correction test_task_history.test_partial_snapshot|
+|AC-60|P04.4|R3 R7|TM28|生成历史、单期重试与解除后原期次占用|task_history.occurrence test_task_history.test_rule_history test_task_history.test_detach_completion test_task_history.test_skip_and_reselect_same_day|
+|AC-61|P03|R3 R7|TM31|九级顺序、容量、已移出保护、昨日重排与分区|task_history.ordered test_task_history.test_nine_levels test_task_history.test_capacity test_task_history.test_new_required_after_initial_plan|
 
 ## 使用边界
 

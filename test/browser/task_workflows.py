@@ -34,6 +34,7 @@ def lifecycle(page,base,width,handler):
     button(page,'完成并记录').click()
     page.get_by_label('实际完成时间（北京时间）').fill('2026-12-20T12:30')
     page.get_by_label('完成说明').fill('确认'*60)
+    page.once('dialog',lambda d:d.accept())
     button(page,'提交完成记录').press('Enter')
     expect(button(page,'撤销完成')).to_be_visible()
     fits(page,width)

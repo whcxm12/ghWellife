@@ -103,6 +103,8 @@ def dates(rule, today):
         yield date.fromisoformat(rule.get('next_due_date') or rule['first_due_date'])
         return
     day = min(today, date.fromisoformat(rule.get('checked_date',today.isoformat())))
+    if rule.get('failures'):
+        day=min(day,date.fromisoformat(min(rule['failures'])))
     if rule.get('start_date'):
         day=max(day,date.fromisoformat(rule['start_date']))
     kind=rule['frequency']
@@ -130,9 +132,12 @@ def dates(rule, today):
 def occurrences(tm, rule, now, forecast=False):
     now = local(now)
     taken = {t.get('maintenance_due_date') for t in tm.data['tasks']
-             if rule.get('id') and t.get('maintenance_rule_id') == rule['id']
+             if rule.get('id') and rule['id'] in (t.get('maintenance_rule_id'),t.get('original_rule_id'))
              and (rule['frequency']!='completion_based' or t.get('cycle',0)==rule.get('cycle',0))}
-    taken.update(rule.get('skipped', {}))
+    if rule['frequency']!='completion_based':
+        taken.update(rule.get('skipped', {}))
+    else:
+        taken.update(rule.get('skipped_cycles',{}).get(str(rule.get('cycle',0)),[]))
     start=date.fromisoformat(rule['start_date']) if rule.get('start_date') else date.min
     end=date.fromisoformat(rule['end_date']) if rule.get('end_date') else date.max
     if now.date()>end or (not forecast and now.date()<start):
@@ -200,7 +205,7 @@ def project_block(tm,rule):
     return ''
 
 
-def generate(tm, rules, now, automatic=False):
+def generate(tm, rules, now, automatic=False,only=None):
     created = []
     for rule in rules:
         if rule.get('paused') or rule.get('terminated') or rule.get('deleted_at'):
@@ -211,20 +216,31 @@ def generate(tm, rules, now, automatic=False):
         rule.pop('project_block',None)
         for item in occurrences(tm, rule, now):
             key = item['due_at'][:10]
+            if only and key!=only:continue
             if item['expired']:
+                rule.get('failures',{}).pop(key,None)
                 rule.setdefault('skipped',{})[key] = EXPIRED
+                if rule['frequency']=='completion_based':
+                    rule.setdefault('skipped_cycles',{})[str(rule.get('cycle',0))]=[key]
                 continue
+            if key in rule.get('failures',{}) and not only:continue
             task = dict(id=tm.data['next_task_id'], title=rule['title'], status='todo',
                         source_idea_id=None, created_at=local(now).isoformat(),
                         maintenance_rule_id=rule['id'], maintenance_due_date=key,
                         planned_date=key, due_at=item['due_at'])
             if rule.get('template'):
-                fields=instance(rule,key)
+                try:
+                    fields=instance(rule,key)
+                except (ValueError,TypeError,KeyError,OverflowError):
+                    if not automatic:raise
+                    rule.setdefault('failures',{})[key]='生成失败，请核对模板后重试'
+                    continue
                 task.update(fields,template_snapshot=deepcopy(fields))
             if rule['frequency']=='completion_based':
                 task['cycle']=rule.get('cycle',0)
             tm.data['next_task_id'] += 1
+            rule.get('failures',{}).pop(key,None)
             tm.data['tasks'].append(task)
             created.append(task)
-        rule['checked_date'] = local(now).date().isoformat()
+        if not only:rule['checked_date'] = local(now).date().isoformat()
     return tuple(created)

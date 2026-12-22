@@ -15,6 +15,9 @@ from .goal_scope import Scope
 from .goal_cycle import GoalCycle
 from .rule_cycle import RuleCycle
 from .day_targets import DayTargets
+from .rule_history import RuleHistory
+from .history_adjust import HistoryAdjust
+from . import daily_order
 from .work_archive import WorkArchive
 from .project_state import reconcile, guarded, blockers, members
 from .plan_history import plan_history
@@ -74,7 +77,9 @@ class StaleTaskError(ValueError):
     pass
 
 
-class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBulk, GoalWork, Scope, WorkArchive, GoalCycle, RuleCycle, DayTargets):
+class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBulk, GoalWork, Scope, WorkArchive, GoalCycle, RuleCycle, DayTargets, RuleHistory, HistoryAdjust):
+    yesterday_tasks = daily_order.yesterday_tasks
+
     def __init__(self, data_file=None):
         self.data_file = (
             Path(data_file)
@@ -457,6 +462,9 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
                         history.append({"at": task["completed_at"], "status": "done"})
                 history.append({"at": changed_at, "status": status})
             task["status"] = status
+            plan=self.data['daily_plans'].get(changed_at[:10])
+            if plan and previous_status in ('waiting','paused','cancelled') and status in ('todo','in_progress'):
+                if task_id not in plan.setdefault('deferred_ids',[]):plan['deferred_ids'].append(task_id)
             if status == "done":
                 if previous_status != "done" or not task.get("completed_at"):
                     task["completed_at"] = changed_at or datetime.now().isoformat()
@@ -1390,6 +1398,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
         if rule_id:
             if fields.get('sync'):
                 maintenance_schedule.synchronization(self,rule,True,fields.get('sync_version',''))
+            rule.setdefault('actions',[]).append(dict(action='edit',at=now.isoformat(),day=''))
             self.get_maintenance_rule(rule_id).update(rule)
             rule = self.get_maintenance_rule(rule_id)
         else:
@@ -1428,7 +1437,10 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
                     if (task.get("planned_date", "") > plan_date and task.get('early_day')!=plan_date)
                     or task["status"] in ('waiting','paused','cancelled')
                 }
-                changed = False
+                held=[t['id'] for t in self.list_tasks() if t['status'] in ('waiting','paused')
+                      and t['id'] in plan.get('held_ids',[])+plan['task_ids']]
+                changed = held!=plan.get('held_ids',[])
+                if changed:plan['held_ids']=held
                 for field in ("task_ids", "big_rock_task_ids", "required_task_ids", "candidate_task_ids"):
                     refreshed = [task_id for task_id in plan[field] if task_id not in future_ids]
                     if refreshed != plan[field]:
@@ -1453,7 +1465,9 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
                 ]
                 if new_candidate_ids:
                     plan["candidate_task_ids"].extend(new_candidate_ids)
-                if changed or new_candidate_ids:
+                previous=deepcopy(plan)
+                daily_order.arrange(self,plan,now)
+                if changed or new_candidate_ids or previous!=plan:
                     self.save()
         return plan
 
@@ -1481,6 +1495,8 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
                 if current_id != task_id
             ]
             plan["task_ids"].append(task_id)
+            if task_id not in plan.setdefault('manual_ids',[]):plan['manual_ids'].append(task_id)
+            daily_order.arrange(self,plan,datetime.fromisoformat(plan_date+'T00:00'))
             task['plan_membership_revision'] = task.get('plan_membership_revision', 0) + 1
             self._update_daily_plan_over_limit(plan)
             self.save()
@@ -1548,6 +1564,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
                 plan[field] = [
                     current_id for current_id in plan[field] if current_id != task_id
                 ]
+            if task_id in plan.get('manual_ids',[]):plan['manual_ids'].remove(task_id)
             if task_id not in plan["candidate_task_ids"]:
                 plan["candidate_task_ids"].append(task_id)
             if task_id not in plan["manually_removed_task_ids"]:
@@ -1561,10 +1578,11 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
             "daily_plan_limit": self.data["daily_plan_limit"],
             "big_rock_limit": self.data["big_rock_limit"],
             "generation_time": self.data["daily_plan_generation_time"],
+            **({"capacity":self.data["daily_capacity"]} if self.data.get("daily_capacity") else {}),
         }
 
     @journal('save_daily_plan_settings')
-    def save_daily_plan_settings(self, daily_plan_limit, big_rock_limit, generation_time):
+    def save_daily_plan_settings(self, daily_plan_limit, big_rock_limit, generation_time, capacity='unchanged'):
         try:
             daily_plan_limit = int(daily_plan_limit)
             big_rock_limit = int(big_rock_limit)
@@ -1578,6 +1596,10 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
         if not 0 <= big_rock_limit <= daily_plan_limit:
             raise ValueError("Big rock limit must fit within the daily plan limit")
         with self.lock:
+            if capacity!='unchanged':
+                if capacity is not None and (type(capacity)is not int or not 1<=capacity<=1440):
+                    raise ValueError('Invalid available minutes')
+                self.data['daily_capacity']=capacity
             self.data["daily_plan_limit"] = daily_plan_limit
             self.data["big_rock_limit"] = big_rock_limit
             self.data["daily_plan_generation_time"] = generation_time
@@ -1589,96 +1611,23 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
         with self.lock:
             existing_plan = self.data["daily_plans"].get(plan_date)
             if existing_plan is not None:
-                return self.get_daily_plan(plan_date, now=now)
+                plan=self.get_daily_plan(plan_date, now=now)
+                rank=daily_order.order(self,plan,now)
+                excluded=set(plan.get('manually_removed_task_ids',[])+plan.get('deferred_ids',[]))
+                for ident in list(plan['candidate_task_ids']):
+                    if ident in excluded or rank(ident)[0]>=5:continue
+                    if not self.is_task_eligible_for_daily_plan(self.get_task(ident),plan_date):continue
+                    plan['candidate_task_ids'].remove(ident)
+                    plan['task_ids'].append(ident)
+                    plan['required_task_ids'].append(ident)
+                daily_order.arrange(self,plan,now)
+                return plan
             generation_hour, generation_minute = map(
                 int, self.data["daily_plan_generation_time"].split(":")
             )
             if (now.hour, now.minute) < (generation_hour, generation_minute):
                 return None
-            eligible_tasks = [
-                task
-                for task in self.list_tasks()
-                if self.is_task_eligible_for_daily_plan(task, plan_date)
-            ]
-            priorities = {
-                task["id"]: self.get_task_priority(task, now)
-                for task in eligible_tasks
-            }
-            targets = self.day_targets(plan_date)
-            required_tasks = [
-                task
-                for task in eligible_tasks
-                if task["id"] in targets or task.get("immediate_response")
-                or (
-                    task.get("due_at")
-                    and task["due_at"][:10] <= plan_date
-                )
-            ]
-            required_tasks.sort(
-                key=lambda task: (task.get("due_at") or "9999-12-31T23:59", task["id"])
-            )
-            selected_ids = {task["id"] for task in required_tasks}
-            remaining_slots = max(
-                self.data["daily_plan_limit"] - len(required_tasks), 0
-            )
-            big_rock_candidates = [
-                task
-                for task in eligible_tasks
-                if task["id"] not in selected_ids
-                and priorities[task["id"]]["quadrant"]
-                in ("important_urgent", "important_not_urgent")
-            ]
-            big_rock_candidates.sort(
-                key=lambda task: (
-                    0
-                    if priorities[task["id"]]["quadrant"] == "important_urgent"
-                    else 1,
-                    task.get("due_at") or "9999-12-31T23:59",
-                    task["id"],
-                )
-            )
-            preferred = [task['id'] for task in required_tasks if task['id'] in targets]
-            big_rocks = big_rock_candidates[
-                : min(max(0,self.data["big_rock_limit"]-len(preferred)), remaining_slots)
-            ]
-            selected_ids.update(task["id"] for task in big_rocks)
-            remaining_slots -= len(big_rocks)
-            quadrant_order = {
-                "important_urgent": 0,
-                "important_not_urgent": 1,
-                "not_important_urgent": 2,
-            }
-            fill_candidates = [
-                task
-                for task in eligible_tasks
-                if task["id"] not in selected_ids
-                and priorities[task["id"]]["quadrant"] in quadrant_order
-            ]
-            fill_candidates.sort(
-                key=lambda task: (
-                    quadrant_order[priorities[task["id"]]["quadrant"]],
-                    task.get("due_at") or "9999-12-31T23:59",
-                    task["id"],
-                )
-            )
-            fills = fill_candidates[:remaining_slots]
-            selected_tasks = [*required_tasks, *big_rocks, *fills]
-            selected_ids.update(task["id"] for task in fills)
-            plan = {
-                "date": plan_date,
-                "task_ids": [task["id"] for task in selected_tasks],
-                "big_rock_task_ids": (preferred if len(preferred)<=self.data["big_rock_limit"] else []) + [task["id"] for task in big_rocks],
-                "required_task_ids": [task["id"] for task in required_tasks],
-                "candidate_task_ids": [
-                    task["id"]
-                    for task in eligible_tasks
-                    if task["id"] not in selected_ids
-                ],
-                "manually_removed_task_ids": [],
-                "limit": self.data["daily_plan_limit"],
-                "big_rock_limit": self.data["big_rock_limit"],
-                "over_limit": len(required_tasks) > self.data["daily_plan_limit"],
-            }
+            plan = daily_order.build(self,now)
             self.data["daily_plans"][plan_date] = plan
             self.save()
             return plan

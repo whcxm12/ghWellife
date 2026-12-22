@@ -7,7 +7,7 @@ from .audit import audit_context, make_event
 
 COLLECTIONS = {'task_filters': 'task_filter', 'task_tags': 'task_tag', 'ideas': 'idea', 'tasks': 'task', 'projects': 'project',
                'maintenance_rules': 'maintenance_rule', 'daily_plans': 'daily_plan'}
-SETTINGS = ('default_filter', 'urgency_threshold_hours', 'daily_plan_limit', 'big_rock_limit', 'daily_plan_generation_time')
+SETTINGS = ('daily_capacity','default_filter', 'urgency_threshold_hours', 'daily_plan_limit', 'big_rock_limit', 'daily_plan_generation_time')
 _trigger = ContextVar('task_automatic_trigger', default=None)
 
 
@@ -29,7 +29,7 @@ def snapshot(tm):
         items = values.items() if isinstance(values, dict) else ((item['id'], item) for item in values)
         for ident, item in items:
             result[(kind, ident)] = {k: deepcopy(v) for k, v in item.items() if k not in ('revision', 'daily_plan_undo')}
-    result[('settings', 'task-settings')] = {k: tm.data[k] for k in SETTINGS}
+    result[('settings', 'task-settings')] = {k: tm.data.get(k) for k in SETTINGS}
     return result
 
 

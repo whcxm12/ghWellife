@@ -23,6 +23,9 @@ class TaskAPIHandlerMixin:
         result.update(day_target=task['id'] in tm.day_targets(day),
                       removed_today=task['id'] in plan.get('manually_removed_task_ids',[]),
                       in_plan=task['id'] in plan.get('task_ids',[]),today=day)
+        result['original_rule_id']=task.get('original_rule_id')
+        result['original_rule_title']=task.get('original_rule_title')
+        result['maintenance_due_date']=task.get('maintenance_due_date')
         result['goal_ids'] = tm.linked_goals('task_ids',task['id'])
         result['postponements']=[{k:entry.get(k,'') for k in ('at','old_plan','old_due','planned_date','due_at')}
                                  for entry in task.get('postponements',[])]
@@ -104,7 +107,7 @@ class TaskAPIHandlerMixin:
                 progress = completed_count / len(selected) if selected else 0
                 result = {
                     'date': now.date().isoformat(),
-                    'plan_date': plan_date,
+                    'plan_date': plan_date, 'yesterday_ids':tm.yesterday_tasks(now),
                     'settings': tm.get_daily_plan_settings(),
                     'goal_names':{g['id']:g['title'] for g in tm.list_goals() if editable(g)},
                     'tasks': projections,'tags':tm.list_tags(),
@@ -116,7 +119,7 @@ class TaskAPIHandlerMixin:
                                       task_count=tm.get_project_task_counts(p['id'])[1]) for p in tm.list_projects()],
                     'plan': None if plan is None else {key: plan.get(key) for key in (
                         'task_ids','big_rock_task_ids','required_task_ids','candidate_task_ids',
-                        'manually_removed_task_ids','limit','over_limit')},
+                        'manually_removed_task_ids','limit','over_limit','capacity','over_time','held_ids')},
                 }
         except KeyError:
             self.task_json({'error': 'not_found'}, 404, include_body)
@@ -158,9 +161,10 @@ class TaskAPIHandlerMixin:
                 with tm.lock, audit_context(platform='web'), approval(reopen,self.now or datetime.now(BEIJING)):
                     now = (self.now or datetime.now(BEIJING)).astimezone(BEIJING)
                     if plan_settings:
+                        capacity=data.pop('capacity','unchanged')
                         if set(data) != {'daily_plan_limit','big_rock_limit','generation_time','csrf_token'} or any(not isinstance(data[k], str) for k in ('daily_plan_limit','big_rock_limit','generation_time')):
                             raise ValueError('Invalid settings')
-                        tm.save_daily_plan_settings(data['daily_plan_limit'],data['big_rock_limit'],data['generation_time'])
+                        tm.save_daily_plan_settings(data['daily_plan_limit'],data['big_rock_limit'],data['generation_time'],capacity)
                         self.task_json({'settings':tm.get_daily_plan_settings()})
                         return True
                     if set(data) != {'id','version','plan_date','action','confirmed','csrf_token'} or type(data['id']) is not int or data['id'] <= 0 or type(data['confirmed']) is not bool or data['action'] not in ('add','remove','complete','undo') or not isinstance(data['version'], str):

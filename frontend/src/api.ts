@@ -19,6 +19,14 @@ async function transport(base:string,path:string,options:RequestInit={},binary=f
  const result=await response.json().catch(() => null)
  if(response.ok && result === null) throw new RequestError(503, '工作台暂不可用，请重试。')
  if(response.ok && (path==='login'||path==='logout')) sessionGeneration+=1
+ if(response.status===409&&result?.error==='backfill_required'&&options.method==='POST'&&typeof options.body==='string'){
+  const payload=JSON.parse(options.body)
+  if(payload.backfill_version||generation!==sessionGeneration||origin!==window.location.pathname)
+   throw new RequestError(409,'历史记录已变化，请重新核对。')
+  if(!window.confirm('补录将影响 '+result.day+' 的记录。已结算周期 · '+(result.titles.join('、')||'无')+'。仅登记实际情况，历史快照需另行更正。确认补录？'))
+   throw new RequestError(400,'已取消，本次未保存。')
+  return transport(base,path,{...options,body:JSON.stringify({...payload,backfill_version:result.version})})
+ }
  if(response.status===409&&result?.error==='day_confirmation'&&options.method==='POST'&&typeof options.body==='string'){
   const payload=JSON.parse(options.body)
   if(payload.day_decisions||generation!==sessionGeneration||origin!==window.location.pathname)

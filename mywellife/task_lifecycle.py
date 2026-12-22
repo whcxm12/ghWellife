@@ -16,7 +16,7 @@ def completed_at(now, actual):
 class TaskLifecycle:
     @journal('task_transition')
     def transition(self, task_id, status, now, *, confirmed=False, resume_date='', actual='',
-                   note='', following='', create_next=False, extra_minutes=None):
+                   note='', following='', create_next=False, extra_minutes=None,rejoin=False):
         self.settle_goals(local(now))
         task=self.get_task(task_id)
         if task.get('deleted_at') or (task['status']=='cancelled' and not confirmed):
@@ -40,6 +40,11 @@ class TaskLifecycle:
         elif actual or note or following or create_next or extra_minutes is not None:
             raise ValueError('Unexpected completion fields')
         self.set_task_status(task_id,status,when.isoformat(),persist=False)
+        if status=='done' and when.date()<local(now).date():
+            task['status_history'][-1]['backfilled']=True
+        if rejoin:
+            if status not in ('todo','in_progress'):raise ValueError()
+            self.day_action(task_id,now,'join','keep')
         task['resume_date']=resume_date
         if status=='done':
             if extra_minutes is not None:

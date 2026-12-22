@@ -42,7 +42,7 @@ class TaskPagesHandlerMixin:
    result={'day_targets':sorted(tm.day_targets(day)),'plan_ids':plan.get('task_ids',[]),
     'removed_ids':plan.get('manually_removed_task_ids',[]),'rocks':plan.get('big_rock_task_ids',[]),
     'rock_limit':tm.data['big_rock_limit'],'over_limit':plan.get('over_limit',False),
-    'work_version':work_version(tm),
+    'work_version':work_version(tm),'corrections':tm.data.get('corrections',[]),
     'removed_goals':[dict(id=g['id'],title=g['title'],deleted_at=g['deleted_at']) for g in tm.data['goals'] if g.get('deleted_at')],
     'removed_rules':[dict(id=r['id'],title=r['title'],deleted_at=r['deleted_at'],rule_version=str(r.get('revision',0))) for r in tm.data['maintenance_rules'] if r.get('deleted_at')],
     'server_time':now.isoformat(),'date':now.date().isoformat(),'ideas':[{'id':i['id'],'text':i['text']} for i in tm.list_ideas()],
@@ -55,7 +55,7 @@ class TaskPagesHandlerMixin:
       deleted_at=p['deleted_at'],grouped=bool(p.get('batch'))) for p in tm.data['projects'] if p.get('deleted_at')],
     'project_version':tm.project_tree_version(),
     'projects':[dict({k:p.get(k,'') for k in project_fields},goal_ids=tm.linked_goals('project_ids',p['id']),references=p.get('references',[]),blockers=blockers(scope[p['id']]),progress=tm.project_progress(p['id']),task_links=p.get('task_links',[]),completed_count=tm.get_project_task_counts(p['id'])[0],task_count=tm.get_project_task_counts(p['id'])[1]) for p in tm.list_projects()],
-    'rules':[dict({k:r.get(k,'') for k in rule_fields},held=[t['title'] for t in tm.list_maintenance_tasks(r['id']) if not t.get('deleted_at') and t['status']=='paused' and r.get('held_tasks',{}).get(str(t['id']))==t.get('status_revision',0)],template=r.get('template'),backlog=backlog(tm,r),limit_backlog=bool(r.get('limit_backlog')),weekdays=r.get('weekdays',[]),month_days=r.get('month_days',[]),rule_version=str(r.get('revision',0)),
+    'rules':[dict({k:r.get(k,'') for k in rule_fields},history=tm.rule_history(r['id'],now),held=[t['title'] for t in tm.list_maintenance_tasks(r['id']) if not t.get('deleted_at') and t['status']=='paused' and r.get('held_tasks',{}).get(str(t['id']))==t.get('status_revision',0)],template=r.get('template'),backlog=backlog(tm,r),limit_backlog=bool(r.get('limit_backlog')),weekdays=r.get('weekdays',[]),month_days=r.get('month_days',[]),rule_version=str(r.get('revision',0)),
                    due_time=r.get('due_time','18:00'),skipped=r.get('skipped',{})) for r in tm.list_maintenance_rules()],
     'due_ids':[t['id'] for t in tm.list_due_tasks(now.replace(tzinfo=None))],
     'overdue_ids':[t['id'] for t in tm.list_due_tasks(now.replace(tzinfo=None),overdue_only=True)],
@@ -73,6 +73,7 @@ class TaskPagesHandlerMixin:
    action=data.get('action');tm=self.task_management
    reopen=data.pop('reopen_version','')
    choices=data.pop('day_decisions',None)
+   backfill=data.pop('backfill_version','')
    request_id=data.pop('request_id','')
    if not isinstance(request_id,str) or (request_id and not re.fullmatch('[a-f0-9]{32}',request_id)):
     raise ValueError()
@@ -95,6 +96,11 @@ class TaskPagesHandlerMixin:
    schemas['goal-edit']=('id','title','period_type','period','parent_goal_id','completion_criterion','ids','projects','work_version')
    schemas['goal-carry']=('id','title','period_type','period','ids','work_version')
    schemas['rule-action']=('id','operation','rule_version','day','effect','option','clock')
+   schemas['occurrence-detach']=('id','version','choice','due')
+   schemas['occurrence-retry']=('id','day','rule_version')
+   schemas['history-preview']=('id','day')
+   schemas['history-adjust']=('id','day','ids','option','reason','impact_version')
+   schemas['replan']=('id','version')
    schemas['day-action']=('id','version','operation','choice')
    schemas['goal-scope']=('id','mode','ids','projects','work_version','increment')
    schemas['postpone']=('id','version','choice','custom','move_due')
@@ -116,6 +122,7 @@ class TaskPagesHandlerMixin:
    if data.get('entry')=='idea':schemas['task-create']+=('source_idea_id',)
    if data.get('entry')=='project':schemas['task-create']+=('context_project_id','counted','link_weight')
    if 'day_choice' in data:schemas['task-create']+=('day_choice','day_operation')
+   if 'rejoin' in data and action in ('transition','status'):schemas[action]+= ('rejoin',)
    if 'remove_target' in data:schemas['transition']+=('remove_target',)
    if 'goal_ids' in data:schemas['task-create']+=('goal_ids',)
    if 'estimate_minutes' in data:schemas['task-create']+=('estimate_minutes',)
@@ -152,7 +159,7 @@ class TaskPagesHandlerMixin:
      if value is not None and (type(value)is not int or value<=0):raise ValueError()
     elif key in ('parent_project_id','project_id','parent_goal_id','target'):
      if value is not None and (type(value)is not int or value<=0):raise ValueError()
-    elif key in ('remove_target','confirmed','immediate_response','counted','remove','create_next','move_due','limit_backlog','sync','option'):
+    elif key in ('rejoin','remove_target','confirmed','immediate_response','counted','remove','create_next','move_due','limit_backlog','sync','option'):
      if type(value)is not bool:raise ValueError()
     elif not isinstance(value,str) or len(value)>10000 or any(ord(c)<32 and c not in '\n\r\t' for c in value):raise ValueError()
     elif isinstance(value,str):value.encode('utf8')
@@ -170,6 +177,18 @@ class TaskPagesHandlerMixin:
       return True
     now=(self.now or datetime.now(BEIJING)).astimezone(BEIJING)
     tm.settle_goals(now)
+    if action in ('history-adjust','history-preview'):
+     if data['day']>=now.date().isoformat():raise ValueError()
+     if action=='history-preview':
+      self.task_json(tm.history_impact(data['id'],data['day']))
+      return True
+    past=data.get('day') if action=='effort' else data.get('actual','')[:10] if action=='transition' else ''
+    if past and past<now.date().isoformat():
+     impact=tm.history_impact(data['id'],past)
+     if backfill!=impact['version']:
+      self.task_json(dict(error='backfill_required',day=past,version=impact['version'],
+        titles=tm.backfill_scope(data['id'],past,action=='transition')),409)
+      return True
     if action in ('goal-work','goal-create') and 'work' in data and data['work_version']!=work_version(tm):
      self.task_json({'error':'任务、项目或目标已有变化，请刷新后重新核对。'},409)
      return True
@@ -214,7 +233,14 @@ class TaskPagesHandlerMixin:
     with approval(reopen,now),tm.business_transaction():
      before=tm.day_targets(now.date().isoformat())
      if action in ('goal-action','goal-edit','goal-carry') and data['work_version']!=work_version(tm):raise StaleTaskError()
-     if action=='goal-action':
+     if action=='history-adjust':
+      result=tm.correct_history(data['id'],data['day'],data['ids'],data['option'],data['reason'],data['impact_version'])
+     elif action=='occurrence-detach':
+      result=tm.detach_occurrence(data['id'],now,data['choice'],data['due'])
+     elif action=='occurrence-retry':
+      if str(tm.get_maintenance_rule(data['id']).get('revision',0))!=data['rule_version']:raise StaleTaskError()
+      result=tm.retry_occurrence(data['id'],data['day'],now)
+     elif action=='goal-action':
       result=tm.goal_action(data['id'],data['operation'],now)
      elif action in ('goal-edit','goal-carry'):
       method=tm.edit_goal if action=='goal-edit' else tm.carry_goal
@@ -222,6 +248,9 @@ class TaskPagesHandlerMixin:
      elif action=='rule-action':
       if str(tm.get_maintenance_rule(data['id']).get('revision',0))!=data['rule_version']:raise StaleTaskError()
       result=tm.rule_action(data['id'],data['operation'],now,data['day'],data['effect'],data['option'],data['clock'])
+     elif action=='replan':
+      if data['id'] not in tm.yesterday_tasks(now):raise ValueError()
+      result=tm.set_task_planned_date(data['id'],now.date().isoformat())
      elif action=='day-action':
       result=tm.day_action(data['id'],now,data['operation'],data['choice'])
      elif action in ('project-create','project-edit'):
@@ -302,5 +331,5 @@ class TaskPagesHandlerMixin:
   except ReopenRequired as exc:self.task_json(exc.response(),409)
   except StaleTaskError:self.task_json({'error':'项目层级已变化，请刷新资料并重新核对。' if action in ('project-edit','project-create','project-link') else 'stale_version'},409)
   except KeyError:self.task_json({'error':'not_found'},404)
-  except (ValueError,TypeError,UnicodeError,OverflowError,RecursionError) as exc:self.task_json({'error':'预览后记录已变化，请重新预览。' if str(exc) in ('Review impact','Stale schedule') else '维护任务须先解除本次执行关联。' if str(exc)=='Detach first' else '请先提前生成任务，或调晚计划执行日。' if str(exc)=='Plan too early' else '仍有未完成的事项，请先处理任务和子项目。' if str(exc)=='Unfinished project work' else '登记日不在所选周期内，请改用期初记录或手动补录。' if str(exc)=='Registration outside period' else '找不到唯一的上期末记录，请补录期初值或从登记日起算。' if str(exc)=='No verified starting point' else '请重选未来的到期时间。' if str(exc)=='Reselect future due date' else '输入无效，请检查必填内容、日期与数值。'},400)
+  except (ValueError,TypeError,UnicodeError,OverflowError,RecursionError) as exc:self.task_json({'error':'预览后记录已变化，请重新预览。' if str(exc) in ('Review impact','Stale schedule','Check correction') else '维护任务须先解除本次执行关联。' if str(exc)=='Detach first' else '请先提前生成任务，或调晚计划执行日。' if str(exc)=='Plan too early' else '仍有未完成的事项，请先处理任务和子项目。' if str(exc)=='Unfinished project work' else '登记日不在所选周期内，请改用期初记录或手动补录。' if str(exc)=='Registration outside period' else '找不到唯一的上期末记录，请补录期初值或从登记日起算。' if str(exc)=='No verified starting point' else '请重选未来的到期时间。' if str(exc)=='Reselect future due date' else '输入无效，请检查必填内容、日期与数值。'},400)
   return True

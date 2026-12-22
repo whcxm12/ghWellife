@@ -126,11 +126,12 @@ class TaskBulk:
         return dict(id=view['valid'][0]['id'])
 
     @journal('include_today')
-    def include_today(self,task,now,keep):
+    def include_today(self,task,now,keep,manual=True):
         day=now.date().isoformat()
         if task['status']=='done' or task.get('deleted_at'):
             raise ValueError('Unavailable')
         plan=self.data['daily_plans'][day]
+        if manual and task['id'] not in plan.setdefault('manual_ids',[]):plan['manual_ids'].append(task['id'])
         if task['status'] in ('waiting','paused','cancelled'):
             self.transition(task['id'],'todo',now,confirmed=True)
         if task.get('planned_date','')>day:

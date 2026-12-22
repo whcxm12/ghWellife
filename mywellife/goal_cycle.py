@@ -24,7 +24,7 @@ def capture(tm,g,day):
     result=project_result(tm,g,day)
     members=set(result.get('available',[]))|set(g['task_ids'])
     fields=('id','title','status','project_id','parent_project_id','weight','tag_ids',
-            'task_links','completed_at','deleted_at','estimate_minutes','effort')
+            'task_links','references','completed_at','deleted_at','estimate_minutes','effort')
     tasks=[{k:t[k] for k in fields if k in t} for t in tm.data['tasks'] if t['id'] in members]
     projects=set(result.get('covered',[]))|set(g.get('project_ids',[]))|{t.get('project_id') for t in tasks}
     tags={i for t in tasks for i in t.get('tag_ids',[])}
@@ -43,7 +43,9 @@ class GoalCycle:
 
     def settle_goals(self,now):
         day=now.date().isoformat()
+        from .history_adjust import settle_plans
         with self.lock, automatic_context('system'):
+            settle_plans(self,day)
             for g in self.data['goals']:
                 end=goal_view(g)['end']
                 if not g.get('snapshot') and not g.get('cancelled_at') and g.get('track_history') and end and end<day:

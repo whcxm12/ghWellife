@@ -4,9 +4,11 @@ from datetime import datetime, timedelta, timezone
 BEIJING = timezone(timedelta(hours=8))
 
 
-def _recorded_status(task, day):
+def _recorded_status(task, day, *, original=False):
     events = list(task.get("status_history", []))
-    if task.get("completed_at"):
+    late={e.get('at') for e in events if isinstance(e,dict) and e.get('backfilled')} if original else set()
+    if original:events=[e for e in events if not isinstance(e,dict) or not e.get('backfilled')]
+    if task.get("completed_at") and task['completed_at'] not in late:
         events.append({"at": task["completed_at"], "status": "done"})
     latest = status = None
     for event in events:
@@ -36,7 +38,7 @@ def plan_history(plan, day, tasks):
         task = by_id.get(ident)
         saved = snapshots.get(str(ident), {})
         row = {key: saved.get(key) for key in ("title", "weight", "minutes", "tags")}
-        row.update(id=ident, status=saved.get("status") or _recorded_status(task or {}, day),
+        row.update(id=ident, status=saved.get("status") or _recorded_status(task or {}, day,original=True),
                    current=None if task is None else {
                        "title": task["title"], "status": task["status"],
                        "deleted": bool(task.get("deleted_at"))})

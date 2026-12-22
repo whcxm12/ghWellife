@@ -1,6 +1,7 @@
 """Explicit rule holds and instance actions. Pausing never changes prior occurrences."""
 from datetime import date,datetime
 from .task_audit import journal, automatic_context
+from .rule_history import following
 from .maintenance_schedule import generate,local,require_future,occurrences
 
 
@@ -49,9 +50,10 @@ class RuleCycle:
             if rule.get('paused'):raise ValueError('Paused')
             item=next((row for row in occurrences(self,rule,when,True) if not row['expired']),None)
             if not item:raise ValueError('No future occurrence')
-            rule.setdefault('skipped',{})[item['due_at'][:10]]='本人跳过本次'
             if rule['frequency']=='completion_based':
-                rule.update(paused=True,resume_day='')
+                rule.setdefault('skipped_cycles',{})[str(rule.get('cycle',0))]=[item['due_at'][:10]]
+            following(rule,when,effect,day+'T'+clock)
+            rule.setdefault('skipped',{})[item['due_at'][:10]]='本人跳过本次'
         elif action=='terminate':
             rule.update(paused=True,terminated=True,resume_day='')
         elif action=='delete':

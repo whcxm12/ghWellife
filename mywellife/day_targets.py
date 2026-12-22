@@ -105,7 +105,7 @@ class DayTargets:
             raise ValueError('Confirm plan change')
         if not plan:
             plan=self.generate_daily_plan(now.replace(hour=23,minute=59))
-        self.include_today(task,now,choice=='keep')
+        self.include_today(task,now,choice=='keep',manual=action=='join')
         rocks=plan['big_rock_task_ids']
         if action=='target' and len(rocks)<plan['big_rock_limit'] and ident not in rocks:
             rocks.append(ident)
