@@ -18,10 +18,19 @@ from .task_management import QUADRANT_LABELS,StaleTaskError
 class TaskPagesHandlerMixin:
  def handle_task_pages_get(self,path,include_body):
   receipt = path == self.base_path+'api/workspace/receipt'
-  if not receipt and path!=self.base_path+'api/workspace':return False
+  changes=path==self.base_path+'api/workspace/changes'
+  if not changes and not receipt and path!=self.base_path+'api/workspace':return False
   if not self.is_signed_in():self.task_json({'error':'unauthenticated'},401,include_body);return True
   tm=self.task_management;now=(self.now or datetime.now(BEIJING)).astimezone(BEIJING)
   with tm.lock, audit_context(platform='web'):
+   if changes:
+    query=parse_qs(urlsplit(self.path).query,keep_blank_values=True)
+    if not query:self.task_json({'items':tm.change_index()},include_body=include_body)
+    elif set(query)=={'event'} and len(query['event'])==1:
+     try:self.task_json(tm.change_detail(query['event'][0]),include_body=include_body)
+     except KeyError:self.task_json({'error':'not_found'},404,include_body)
+    else:self.task_json({'error':'invalid_fields'},400,include_body)
+    return True
    if receipt:
     query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
     keys = query.get('request_id', [])
@@ -100,6 +109,7 @@ class TaskPagesHandlerMixin:
    schemas['occurrence-retry']=('id','day','rule_version')
    schemas['history-preview']=('id','day')
    schemas['history-adjust']=('id','day','ids','option','reason','impact_version')
+   schemas['change-undo']=('event_id','change_version')
    schemas['replan']=('id','version')
    schemas['day-action']=('id','version','operation','choice')
    schemas['goal-scope']=('id','mode','ids','projects','work_version','increment')
@@ -233,7 +243,10 @@ class TaskPagesHandlerMixin:
     with approval(reopen,now),tm.business_transaction():
      before=tm.day_targets(now.date().isoformat())
      if action in ('goal-action','goal-edit','goal-carry') and data['work_version']!=work_version(tm):raise StaleTaskError()
-     if action=='history-adjust':
+     if action=='change-undo':
+      try:tm.undo_change(data['event_id'],data['change_version'],now)
+      except ValueError as exc:raise StaleTaskError('Undo conflict') from exc
+     elif action=='history-adjust':
       result=tm.correct_history(data['id'],data['day'],data['ids'],data['option'],data['reason'],data['impact_version'])
      elif action=='occurrence-detach':
       result=tm.detach_occurrence(data['id'],now,data['choice'],data['due'])
@@ -329,7 +342,7 @@ class TaskPagesHandlerMixin:
   except DayConfirmation as exc:self.task_json({'error':'day_confirmation','items':exc.items},409)
   except BatchChanged:self.task_json({'error':'记录已变化，本批未保存，请重新预览。'},409)
   except ReopenRequired as exc:self.task_json(exc.response(),409)
-  except StaleTaskError:self.task_json({'error':'项目层级已变化，请刷新资料并重新核对。' if action in ('project-edit','project-create','project-link') else 'stale_version'},409)
+  except StaleTaskError:self.task_json({'error':'后续记录已变化，无法直接撤回。请核对影响范围。' if action=='change-undo' else '项目层级已变化，请刷新资料并重新核对。' if action in ('project-edit','project-create','project-link') else 'stale_version'},409)
   except KeyError:self.task_json({'error':'not_found'},404)
   except (ValueError,TypeError,UnicodeError,OverflowError,RecursionError) as exc:self.task_json({'error':'预览后记录已变化，请重新预览。' if str(exc) in ('Review impact','Stale schedule','Check correction') else '维护任务须先解除本次执行关联。' if str(exc)=='Detach first' else '请先提前生成任务，或调晚计划执行日。' if str(exc)=='Plan too early' else '仍有未完成的事项，请先处理任务和子项目。' if str(exc)=='Unfinished project work' else '登记日不在所选周期内，请改用期初记录或手动补录。' if str(exc)=='Registration outside period' else '找不到唯一的上期末记录，请补录期初值或从登记日起算。' if str(exc)=='No verified starting point' else '请重选未来的到期时间。' if str(exc)=='Reselect future due date' else '输入无效，请检查必填内容、日期与数值。'},400)
   return True

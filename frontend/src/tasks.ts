@@ -9,7 +9,9 @@ export interface Task {original_rule_title?:string;original_rule_id?:number;main
  overdue:boolean;schedule_conflict:boolean;maintenance?:{title:string;frequency:string;interval_days:number};
 }
 export interface Project {progress?:{count:number;done:number;weight:number;done_weight:number;percent:number|null};task_links?:{task_id:number;counted:boolean;weight:number|null}[];id:number;title:string;status:string;completed_count:number;task_count:number}
-export interface TaskData {yesterday_ids:number[];goal_names:Record<number,string>;tags:Tag[];summary:{completed_count:number;task_count:number;big_rock_count:number;progress:number;progress_percent:number};plan_date:string;settings:{capacity:number|null;daily_plan_limit:number;big_rock_limit:number;generation_time:string};date:string;tasks:Task[];projects:Project[];plan:null|{capacity?:number;over_time?:boolean;held_ids?:number[];task_ids:number[];big_rock_task_ids:number[];required_task_ids:number[];candidate_task_ids:number[];manually_removed_task_ids:number[];limit:number;over_limit:boolean}}
+export type Totals={count:number;actual:number|null;estimate:number|null;remaining:number|null;unknown:number}
+export type Workload=Totals&{incomplete:boolean;capacity:number|null;over:boolean;tags:(Totals&{name:string})[]}
+export interface TaskData {workload:Workload;yesterday_ids:number[];goal_names:Record<number,string>;tags:Tag[];summary:{completed_count:number;task_count:number;big_rock_count:number;progress:number;progress_percent:number};plan_date:string;settings:{capacity:number|null;daily_plan_limit:number;big_rock_limit:number;generation_time:string};date:string;tasks:Task[];projects:Project[];plan:null|{capacity?:number;over_time?:boolean;held_ids?:number[];task_ids:number[];big_rock_task_ids:number[];required_task_ids:number[];candidate_task_ids:number[];manually_removed_task_ids:number[];limit:number;over_limit:boolean}}
 export const statusLabel:Record<string,string>={todo:'待办',in_progress:'进行中',waiting:'等待中',paused:'已暂停',done:'已完成',cancelled:'已取消'}
 
 export function taskSource(t:Task){

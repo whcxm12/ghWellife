@@ -10,14 +10,14 @@ export function requestId(){
 export function useReceipt(){
  const verifying=ref(false)
  let identity='',signature=''
- async function send(payload:Record<string,unknown>){
-  const next=JSON.stringify(payload)
+ async function send(payload:Record<string,unknown>,path='workspace/action'){
+  const next=JSON.stringify([path,payload])
   let id:number|undefined
   if(verifying.value&&next!==signature)throw new Error('请先核实上一项保存结果')
   if(next!==signature){identity=requestId();signature=next}
   try{
    if(!verifying.value){
-    try{id=(await request<{id:number}>(basePath,'workspace/action',{...payload,request_id:identity})).id}
+    try{id=(await request<{id:number}>(basePath,path,{...payload,request_id:identity})).id}
     catch(e){
      if(e instanceof RequestError&&e.status<500)throw e
      verifying.value=true

@@ -107,7 +107,7 @@ class TaskAPIHandlerMixin:
                 progress = completed_count / len(selected) if selected else 0
                 result = {
                     'date': now.date().isoformat(),
-                    'plan_date': plan_date, 'yesterday_ids':tm.yesterday_tasks(now),
+                    'workload':tm.workload(plan_date),'plan_date': plan_date, 'yesterday_ids':tm.yesterday_tasks(now),
                     'settings': tm.get_daily_plan_settings(),
                     'goal_names':{g['id']:g['title'] for g in tm.list_goals() if editable(g)},
                     'tasks': projections,'tags':tm.list_tags(),

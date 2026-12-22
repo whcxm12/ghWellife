@@ -1,4 +1,5 @@
 """Dashboard, model configuration and structured module page HTTP contracts."""
+import re
 from .model_audit import ModelUndoConflict
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
@@ -84,7 +85,7 @@ class DashboardPagesMixin:
                     result=web_dashboard(self.business_modules,tm,self.stock_module,self.dashboard_now())
             elif action=='models':
                 with tm.lock:
-                    result={'models':tm.list_public_ai_models(),
+                    result={'models':tm.list_public_ai_models(),'revision':str(tm.data.get('model_edit_revision',0)),
                             'audit_events':[e for e in tm.list_audit_events() if e['module']=='models']}
             else:
                 query=parse_qs(urlsplit(self.path).query,max_num_fields=1)
@@ -96,6 +97,17 @@ class DashboardPagesMixin:
         except (ValueError,TypeError):self.send_json({'error':'页面参数无效。'},400,include_body=include_body)
         return True
 
+    def model_receipt(self,request_id,action,revision):
+        tm=self.task_management
+        if request_id and request_id in tm.data.get('workspace_receipts',{}):
+            if tm.data['workspace_receipts'][request_id]['fingerprint']!=action:raise ValueError()
+            return True
+        if revision is not None and revision!=str(tm.data.get('model_edit_revision',0)):
+            raise ModelUndoConflict()
+        if request_id:
+            tm.data.setdefault('workspace_receipts',{})[request_id]=dict(id=None,fingerprint=action)
+        return False
+
     def handle_dashboard_pages_post(self,path):
         action=path.removeprefix(self.base_path+'api/')
         if path!=self.base_path+'api/'+action or action not in ('models/save','models/undo','module/action'):return False
@@ -104,9 +116,15 @@ class DashboardPagesMixin:
             data=self.read_json(size_status=413,size_error='request_size',content_error='请求必须使用 JSON。',invalid_error='保存失败，请检查名称、地址、模型、密钥及正整数顺序。')
             if data is None:return True
             if not self.require_api_csrf(data):return True
+            if action.startswith('models/'):
+                request_id=data.pop('request_id','')
+                revision=data.pop('revision',None)
+                if not isinstance(request_id,str) or request_id and not re.fullmatch('[a-f0-9]{32}',request_id):raise ValueError()
             if action=='models/undo':
                 if set(data)!={'event_id','csrf_token'} or not isinstance(data['event_id'],str):raise ValueError()
-                with audit_context(platform='web'):self.task_management.undo_ai_model_edit(data['event_id'])
+                with audit_context(platform='web'),self.task_management.business_transaction():
+                    if not self.model_receipt(request_id,action,revision):
+                        self.task_management.undo_ai_model_edit(data['event_id'])
             elif action=='models/save':
                 fields={'id','name','base_url','api_key','model','sort_order','auto_summary_allowed','csrf_token'}
                 if set(data)!=fields or type(data['auto_summary_allowed']) is not bool:raise ValueError()
@@ -118,9 +136,10 @@ class DashboardPagesMixin:
                 endpoint=urlsplit(data['base_url'])
                 if endpoint.username or endpoint.password or endpoint.query or endpoint.fragment:raise ValueError()
                 values={k:data[k] for k in ('name','base_url','api_key','model','auto_summary_allowed')}
-                with audit_context(platform='web'):
-                    if data['id'] is None:self.task_management.save_ai_model(**values)
-                    else:self.task_management.update_ai_model(data['id'],**values,sort_order=data['sort_order'])
+                with audit_context(platform='web'),self.task_management.business_transaction():
+                    if not self.model_receipt(request_id,action,revision):
+                        if data['id'] is None:self.task_management.save_ai_model(**values)
+                        else:self.task_management.update_ai_model(data['id'],**values,sort_order=data['sort_order'])
             else:
                 if set(data)!={'path','action','model_id','csrf_token'} or any(not isinstance(data[k],str) or len(data[k])>1024 for k in ('path','action','model_id')):raise ValueError()
                 module,page=self.find_module_page(data['path'])
@@ -128,7 +147,7 @@ class DashboardPagesMixin:
                 with audit_context(platform='web'):
                     module.handle_frontend_action(data['path'],data['action'],data['model_id'],self.invoke_module_ai,self.dashboard_now().isoformat())
             self.send_json({'saved':True})
-        except ModelUndoConflict:self.send_json({'error':'后续模型配置已变更，无法退回。请刷新后检查最新配置。'},409)
+        except ModelUndoConflict:self.send_json({'error':'内容已更新，请核对差异后重新编辑。' if action=='models/save' else '后续模型配置已变更，无法退回。请刷新后检查最新配置。'},409)
         except AIModelError:self.send_json({'error':'模型暂不可用，配置与输入已保留，请重试。'},502)
         except KeyError:self.send_json({'error':'模型或模块不存在，请刷新。'},404)
         except (ValueError,TypeError,UnicodeError,OverflowError,RecursionError):self.send_json({'error':'保存失败，请检查名称、地址、模型、密钥及正整数顺序。'},400)

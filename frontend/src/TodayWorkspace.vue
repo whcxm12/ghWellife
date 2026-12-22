@@ -7,6 +7,7 @@ import {request,RequestError} from './api'
 import {basePath} from './main'
 import {type TaskData,type Task,statusLabel} from './tasks'
 import {useReceipt} from './use-receipt'
+import WorkloadPanel from './WorkloadPanel.vue'
 import PlanHistory from './PlanHistory.vue'
 import TaskDrawer from './TaskDrawer.vue'
 import {IconCheckCircle,IconStar,IconCalendar,IconRight,IconCheckSquare,IconCheck} from '@arco-design/web-vue/es/icon'
@@ -177,6 +178,7 @@ function choose(value:'all'|'done'|'rocks'|'yesterday'){filter.value=value
     <span class="muted">{{data.plan?.over_limit?'已超出安排上限':data.plan?'今天的行动清单':'尚未生成今日计划'}}</span>
   </button>
  </div>
+ <WorkloadPanel v-if="!overview" :value="data.workload"/>
  <div v-if="filter!=='all'" class="filter-banner" role="status">正在查看：{{filter==='done'?'今日已完成':filter==='yesterday'?'昨日未完成':'今日大石头'}} · {{results.length}} 项<a-button size="small" @click="choose('all')">清除筛选</a-button></div>
  <a-alert v-if="!data.plan" type="info">
   今天还没有计划。计划于北京时间 {{data.settings.generation_time}} 自动生成。

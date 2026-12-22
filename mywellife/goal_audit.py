@@ -4,6 +4,7 @@ from functools import wraps
 import hashlib
 import json
 from .audit import make_event
+from .owner_changes import capture
 
 GOAL_RECOVERY_FIELDS = ('id','period_type','period','title','completion_criterion','kind','target_value','actual_value','indicator','achieved','monthly_goal_id','parent_goal_id','task_ids','scope','project_ids','progress_updated_at')
 STATE_RECOVERY_FIELDS = ('status','source','model_name')
@@ -55,6 +56,7 @@ def audited(operation, object_type, recover=False):
                                 'version': dependency_version(tm),
                                 'revision': tm.data['goal_edit_revision'], 'used': False}
                     tm._goal_transaction_depth = 0
+                    if not tm._business_transaction_depth:capture(tm,before)
                     tm.save()
                     return result
                 except BaseException:

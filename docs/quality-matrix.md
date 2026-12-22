@@ -65,6 +65,8 @@
 |AC-59|P03 P05 P06 P07|R3 R7|TM22|跨日影响、差异确认、局部更正、历史记录与版本保护|task_history.history test_task_history.test_correction test_task_history.test_partial_snapshot|
 |AC-60|P04.4|R3 R7|TM28|生成历史、单期重试与解除后原期次占用|task_history.occurrence test_task_history.test_rule_history test_task_history.test_detach_completion test_task_history.test_skip_and_reselect_same_day|
 |AC-61|P03|R3 R7|TM31|九级顺序、容量、已移出保护、昨日重排与分区|task_history.ordered test_task_history.test_nine_levels test_task_history.test_capacity test_task_history.test_new_required_after_initial_plan|
+|AC-62|P03 P06|R3 R7|TM32|按投入日和任务去重，分类独立统计、超量与历史数据提示|task_ledger.totals test_task_ledger.test_workload|
+|AC-63|P07|R3 R7|TM36|本人变更明细、跨对象版本保护与安全撤回|task_ledger.changes workbench.check_model_changes test_task_ledger.test_owner_history test_task_ledger.test_dependency test_task_ledger.test_prior_owner test_task_ledger.test_settled_hours_and_correction_log test_feishu_models.test_public_edit_audit_and_restart_undo_preserve_credential|
 
 ## 使用边界
 

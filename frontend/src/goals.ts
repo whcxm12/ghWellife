@@ -12,7 +12,7 @@ export interface Draft {version:string;status:string;title:string;completion_cri
 export interface GoalsData {removed_goals:number[];work_version:string;projects:{title:string;id:number;parent_project_id:number|null}[];revision:string;audit_events:GoalAuditEvent[];periods:{current_day:string;current_week:string;current_month:string;week_start:string};goals:Goal[];tasks:GoalTask[];models:Model[];draft:Draft|null}
 export const loadGoals=()=>request<GoalsData>(basePath,'goals')
 export const goalAction=<T=Record<string,unknown>>(action:string,data:Record<string,unknown>,csrf:string)=>request<T>(basePath,action,{...data,csrf_token:csrf})
-export interface SummaryData {effort_minutes:number|null;audit_events:GoalAuditEvent[];date:string;content:string;generation_time:string;state:{status?:string;source?:string;model_name?:string};before_generation:boolean;models:Model[]}
+export interface SummaryData {workload:import('./tasks').Workload;effort_minutes:number|null;audit_events:GoalAuditEvent[];date:string;content:string;generation_time:string;state:{status?:string;source?:string;model_name?:string};before_generation:boolean;models:Model[]}
 export const loadSummary=(date='')=>request<SummaryData>(basePath,'summary'+(date?'?date='+encodeURIComponent(date):''))
 
 export const emptyWork=()=>({tasks:[] as number[],projects:[] as number[],moves:[] as string[],new_tasks:[] as ReturnType<typeof import('./task-edit').editFields>[],new_projects:[] as string[],title:''})

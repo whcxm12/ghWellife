@@ -44,7 +44,7 @@ class GoalPagesMixin:
                     if date.fromisoformat(selected).isoformat()!=selected:raise ValueError()
                     state=tm.get_summary_state(selected)
                     minutes=sum(row['minutes'] for t in tm.data['tasks'] for row in t.get('effort',[]) if row['day']==selected)
-                    result={'effort_minutes':minutes or None,'date':selected,'content':tm.get_summary(selected),'state':{k:state[k] for k in ('status','source','model_name') if k in state},
+                    result={'workload':tm.workload(selected,self.goal_now().date().isoformat()),'effort_minutes':minutes or None,'date':selected,'content':tm.get_summary(selected),'state':{k:state[k] for k in ('status','source','model_name') if k in state},
                             'generation_time':tm.get_daily_summary_generation_time(),'before_generation':tm.is_before_daily_summary_generation(selected,self.goal_now()),'models':models}
             result['audit_events'] = [e for e in tm.list_audit_events() if e['module'] == ('goals' if path.endswith('/goals') else 'summaries')]
             self.send_json(result,include_body=include_body)

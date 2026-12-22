@@ -17,7 +17,8 @@ from .rule_cycle import RuleCycle
 from .day_targets import DayTargets
 from .rule_history import RuleHistory
 from .history_adjust import HistoryAdjust
-from . import daily_order
+from . import daily_order, owner_changes
+from .workload import workload
 from .work_archive import WorkArchive
 from .project_state import reconcile, guarded, blockers, members
 from .plan_history import plan_history
@@ -77,7 +78,8 @@ class StaleTaskError(ValueError):
     pass
 
 
-class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBulk, GoalWork, Scope, WorkArchive, GoalCycle, RuleCycle, DayTargets, RuleHistory, HistoryAdjust):
+class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBulk, GoalWork, Scope, WorkArchive, GoalCycle, RuleCycle, DayTargets, RuleHistory, HistoryAdjust, owner_changes.Ledger):
+    workload = workload
     yesterday_tasks = daily_order.yesterday_tasks
 
     def __init__(self, data_file=None):
@@ -1890,6 +1892,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
                 yield
                 if not depth:
                     reconcile(before,self.data)
+                    owner_changes.capture(self,before)
                 self._business_transaction_depth = depth
                 self.save()
             except BaseException:
