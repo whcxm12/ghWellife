@@ -19,6 +19,14 @@ async function transport(base:string,path:string,options:RequestInit={},binary=f
  const result=await response.json().catch(() => null)
  if(response.ok && result === null) throw new RequestError(503, '工作台暂不可用，请重试。')
  if(response.ok && (path==='login'||path==='logout')) sessionGeneration+=1
+ if(response.status===409&&result?.error==='reopen_required'&&options.method==='POST'&&typeof options.body==='string'){
+  const payload=JSON.parse(options.body)
+  if(payload.reopen_version||generation!==sessionGeneration||origin!==window.location.pathname)
+   throw new RequestError(409,'项目影响范围已变化，请重新核对。')
+  if(!window.confirm('此次操作将一并重开以下项目，确认继续？\n'+result.titles.join('\n')))
+   throw new RequestError(409,'已取消，本次未保存。')
+  return transport(base,path,{...options,body:JSON.stringify({...payload,reopen_version:result.version})})
+ }
  if(!response.ok) {
   if(response.status===401 && path!=='login' && generation===sessionGeneration) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
   // Task and legacy form endpoints use different CSRF error bodies.

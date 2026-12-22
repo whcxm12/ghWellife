@@ -2,6 +2,7 @@
 from datetime import datetime, date
 from urllib.parse import parse_qs, urlsplit
 import hashlib, json
+from .goal_work import work_version
 from .task_api import BEIJING
 from .goal_periods import goal_view
 from .indicators import measure
@@ -32,15 +33,16 @@ class GoalPagesMixin:
                 models=[{'id':m['id'],'name':m['name']} for m in tm.list_ai_models()]
                 if path.endswith('/goals'):
                     today=self.goal_now().date().isoformat()
-                    result={'revision':str(tm.data.get('goal_edit_revision',0)),'periods':tm.get_goal_period_context(self.goal_now()),'models':models,
-                        'goals':[{**{k:g[k] for k in GOAL_FIELDS},**goal_view(g),**(dict(indicator=g['indicator'],**measure(g,today)) if g.get('indicator') else {'progress':tm.get_dashboard_goal_status(g)})} for g in tm.list_goals()],
-                        'tasks':[{k:t.get(k) for k in ('id','title','status')} for t in tm.list_tasks()], 'draft':draft_view(tm.get_goal_draft())}
+                    result={'work_version':work_version(tm),'projects':[{k:p.get(k) for k in ('id','title','parent_project_id')} for p in tm.list_projects()],'revision':str(tm.data.get('goal_edit_revision',0)),'periods':tm.get_goal_period_context(self.goal_now()),'models':models,
+                        'goals':[{**{k:g[k] for k in GOAL_FIELDS},**goal_view(g),'project_ids':g.get('project_ids',[]),**(dict(indicator=g['indicator'],**measure(g,today)) if g.get('indicator') else {'progress':tm.get_dashboard_goal_status(g)})} for g in tm.list_goals()],
+                        'tasks':[{k:t.get(k) for k in ('id','title','status','project_id')} for t in tm.list_tasks()], 'draft':draft_view(tm.get_goal_draft())}
                 else:
                     query=parse_qs(urlsplit(self.path).query,max_num_fields=2)
                     selected=query.get('date',[self.goal_now().date().isoformat()])[0]
                     if date.fromisoformat(selected).isoformat()!=selected:raise ValueError()
                     state=tm.get_summary_state(selected)
-                    result={'date':selected,'content':tm.get_summary(selected),'state':{k:state[k] for k in ('status','source','model_name') if k in state},
+                    minutes=sum(row['minutes'] for t in tm.data['tasks'] for row in t.get('effort',[]) if row['day']==selected)
+                    result={'effort_minutes':minutes or None,'date':selected,'content':tm.get_summary(selected),'state':{k:state[k] for k in ('status','source','model_name') if k in state},
                             'generation_time':tm.get_daily_summary_generation_time(),'before_generation':tm.is_before_daily_summary_generation(selected,self.goal_now()),'models':models}
             result['audit_events'] = [e for e in tm.list_audit_events() if e['module'] == ('goals' if path.endswith('/goals') else 'summaries')]
             self.send_json(result,include_body=include_body)

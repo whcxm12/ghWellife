@@ -7,6 +7,11 @@ from .task_audit import journal
 from .task_tags import TaskTags
 from .task_lifecycle import TaskLifecycle
 from .task_filters import TaskFilters
+from .effort import Effort, validate_minutes
+from .ideas import Ideas
+from .task_bulk import TaskBulk
+from .goal_work import GoalWork
+from .project_state import reconcile, guarded, blockers, members
 from .plan_history import plan_history
 from .project_tree import project_fields, tree_version, progress
 from .model_audit import audited_model, undo_model_edit
@@ -25,7 +30,8 @@ from urllib.parse import urlsplit
 STATUS_LABELS = {"todo": "待办", "in_progress": "进行中", "waiting": "等待中",
                  "paused": "已暂停", "done": "已完成", "cancelled": "已取消"}
 GOAL_KIND_LABELS = {"quantitative": "量化", "qualitative": "定性"}
-PROJECT_STATUS_LABELS = {"not_started": "未开始", "active": "进行中", "completed": "已完成"}
+PROJECT_STATUS_LABELS = {"not_started": "未开始", "active": "进行中", "completed": "已完成",
+                         "pending": "待确认", "paused": "已暂停", "cancelled": "已取消"}
 QUADRANT_LABELS = {
     "important_urgent": "重要且紧急（第一象限）",
     "important_not_urgent": "重要但不紧急（第二象限）",
@@ -63,7 +69,7 @@ class StaleTaskError(ValueError):
     pass
 
 
-class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
+class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBulk, GoalWork):
     def __init__(self, data_file=None):
         self.data_file = (
             Path(data_file)
@@ -233,12 +239,14 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
         raise KeyError(model_id)
 
     @journal('create_idea')
-    def create_idea(self, text):
+    def create_idea(self, text, created_at=None):
         text = text.strip()
         if not text:
             raise ValueError("Idea text is required")
         with self.lock:
             idea = {"id": self.data["next_idea_id"], "text": text}
+            if created_at:
+                idea['created_at']=created_at
             self.data["next_idea_id"] += 1
             self.data["ideas"].append(idea)
             self.save()
@@ -299,16 +307,18 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
             return tree_version(self.data)
 
     @journal('create_project')
-    def create_project(self, title, **fields):
+    def create_project(self, title, goal_ids=None, **fields):
         ident = self.data['next_project_id']
         values = project_fields(self.list_projects(), ident, title, **fields)
         project = dict(values, id=ident, source_idea_id=None, status='not_started')
         self.data['projects'].append(project)
         self.data['next_project_id'] += 1
+        if goal_ids is not None:
+            self.set_memberships('project_ids',ident,goal_ids)
         return project
 
     @journal('edit_project')
-    def edit_project(self, project_id, version, title, **fields):
+    def edit_project(self, project_id, version, title, goal_ids=None, **fields):
         if version != self.project_tree_version():
             raise StaleTaskError('Project hierarchy changed')
         project = self.get_project(project_id)
@@ -316,6 +326,8 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
                     'planned_start', 'planned_end')
         prior = {k: project[k] for k in editable if k in project}
         project.update(project_fields(self.list_projects(), project_id, title, **(prior | fields)))
+        if goal_ids is not None:
+            self.set_memberships('project_ids',project_id,goal_ids)
         return project
 
     def list_projects(self):
@@ -334,7 +346,10 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
         with self.lock:
             project = self.get_project(project_id)
             if project["status"] != "completed":
+                if any(blockers(members(self.data)[project_id])):
+                    raise ValueError("Unfinished project work")
                 project["completed_at"] = completed_at or datetime.now().isoformat()
+                project.setdefault("started_at",project["completed_at"])
             project["status"] = "completed"
             self.save()
             return project
@@ -347,6 +362,14 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
             project.pop("completed_at", None)
             self.save()
             return project
+
+    @journal('project_state')
+    def set_project_state(self,ident,status):
+        p=self.get_project(ident)
+        if status not in ('paused','cancelled','active') or p['status']=='completed':
+            raise ValueError('Invalid state')
+        p['status']=status
+        return p
 
     @journal('create_project_task')
     def create_project_task(self, project_id, title, created_at=None):
@@ -440,6 +463,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
                 if rule_id is not None:
                     rule = self.get_maintenance_rule(rule_id)
                     if rule.get("frequency") == "completion_based":
+                        rule['cycle']=rule.get('cycle',0)+1
                         completion_date = datetime.fromisoformat(
                             task["completed_at"]
                         ).date()
@@ -486,7 +510,9 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
         return tuple(task for task in self.data["tasks"] if task.get("deleted_at"))
 
     def _task_fields(self, title, description, project_id, planned_date, due_at, **extra):
-        if extra.keys() - {'weight', 'immediate_response', 'value_basis', 'next_action','tag_ids'}:
+        if extra.get('estimate_minutes') is not None:
+            validate_minutes(extra['estimate_minutes'])
+        if extra.keys() - {'weight', 'immediate_response', 'value_basis', 'next_action','tag_ids','estimate_minutes'}:
             raise ValueError('Unknown task field')
         weight = extra.get('weight', 1)
         if type(weight) not in (int, float) or not math.isfinite(weight) or weight <= 0:
@@ -527,26 +553,33 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
     def create_task(self, title, description='', project_id=None, planned_date='', due_at='',
                     weight=1, value_basis='', next_action='', immediate_response=False,
                     entry='tasks', created_at=None, tag_ids=None,
-                    context_project_id=None, counted=False, link_weight=''):
+                    context_project_id=None, counted=False, link_weight='',estimate_minutes=None,source_idea_id=None,goal_ids=None):
+        if entry=='idea':
+            self.live_idea(source_idea_id)
+        elif source_idea_id is not None:
+            raise ValueError('Invalid source')
         if entry=='project':
             self.get_project(context_project_id)
             if context_project_id==project_id and (counted or link_weight):
                 raise ValueError('Direct tasks use their own weight')
-        elif entry not in ('today', 'tasks') or context_project_id is not None or counted or link_weight:
+        elif entry not in ('today', 'tasks','idea','goal') or context_project_id is not None or counted or link_weight:
             raise ValueError('Invalid creation entry')
         fields = self._task_fields(title, description, project_id, planned_date, due_at,
-                                   weight=weight, value_basis=value_basis, next_action=next_action,
+                                   weight=weight, value_basis=value_basis, next_action=next_action,estimate_minutes=estimate_minutes,
                                    immediate_response=immediate_response, tag_ids=self.validate_tags([] if tag_ids is None else tag_ids))
-        task = dict(fields, id=self.data['next_task_id'], entry=entry, source_idea_id=None,
+        task = dict(fields, id=self.data['next_task_id'], entry=entry, source_idea_id=source_idea_id,
                     priority_override='', status='todo', created_at=created_at or datetime.now().isoformat())
         self.data['tasks'].append(task)
         self.data['next_task_id'] += 1
+        if goal_ids is not None:
+            self.set_memberships('task_ids',task['id'],goal_ids)
         if entry=='project':
             task['context_project_id']=context_project_id
             if context_project_id!=project_id:
                 self.link_project_task(context_project_id,task['id'],counted,link_weight)
         return task
 
+    @guarded
     def edit_task(self, task_id, version, title, description, project_id, planned_date, due_at, **extra):
         """Old clients only update fields included in their original form."""
         with self.lock:
@@ -555,12 +588,18 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
                 raise KeyError(task_id)
             if version != self.daily_plan_task_version(task_id):
                 raise StaleTaskError("Task changed; refresh before editing")
+            goal_ids=extra.pop('goal_ids',None)
             fields = self._task_fields(title, description, project_id, planned_date, due_at, **extra)
             if 'tag_ids' in fields:
                 fields['tag_ids']=self.validate_tags(fields['tag_ids'],task.get('tag_ids',[]))
-            defaults = dict(weight=1, immediate_response=False, project_id=None, tag_ids=[])
+            defaults = dict(weight=1, immediate_response=False, project_id=None, tag_ids=[],estimate_minutes=None)
             before = {key: task.get(key, defaults.get(key, '')) for key in fields}
             changed = [key for key, value in fields.items() if before[key] != value]
+            if goal_ids is not None:
+                before['goal_ids']=self.linked_goals('task_ids',task_id)
+                self.set_memberships('task_ids',task_id,goal_ids)
+                if set(before['goal_ids'])!=set(goal_ids):
+                    changed.append('goal_ids')
             if not changed:
                 return task
             original = deepcopy(self.data)
@@ -584,7 +623,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
                                 for pid in (before["project_id"], project_id) if pid is not None}
                 # Only changed fields may be viewed through the owner's detail request.
                 self.data['task_edit_recovery'][event['id']] = dict(
-                    before=before, after={key: fields[key] for key in changed},
+                    before=before, after={key: goal_ids if key=='goal_ids' else fields[key] for key in changed},
                     project_versions=projects,removed_link=removed_link,
                     version=self.daily_plan_task_version(task_id), used=False)
                 self.save()
@@ -620,13 +659,14 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
                 return {}
             changes = {}
             allowed = {"title", "description", "project_id", "planned_date", "due_at",
-                       "weight", "immediate_response", "value_basis", "next_action", "tag_ids"}
+                       "weight", "immediate_response", "value_basis", "next_action", "tag_ids","estimate_minutes"}
             for key in event["changed_fields"]:
                 if key in allowed and key in record["before"] and key in record["after"]:
                     old, new = record["before"][key], record["after"][key]
                     changes[key] = dict(before=new, after=old) if undo else dict(before=old, after=new)
             return changes
 
+    @guarded
     def undo_task_edit(self, event_id):
         with self.lock:
             event = next((event for event in self.data['audit_events'] if event['id'] == event_id), None)
@@ -665,7 +705,9 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
                     project['task_links'].append(recovery['removed_link'])
                     self.data['audit_events'].append(make_event('tasks','project',project['id'],
                                                                'undo_transfer',['task_links']))
-                task.update(before)
+                if 'goal_ids' in event['changed_fields']:
+                    self.set_memberships('task_ids',task_id,before['goal_ids'])
+                task.update({k:v for k,v in before.items() if k!='goal_ids'})
                 recovery['used'] = True
                 self.data['audit_events'].append(make_event('tasks', 'task', task_id, 'undo',
                     event['changed_fields'], undo_of=event_id))
@@ -923,6 +965,21 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
 
     def undo_goal_edit(self, event_id):
         return undo_goal_edit(self, event_id)
+
+    @audited('edit','goal')
+    def update_goal_member(self,goal_id,collection,ident,linked):
+        if collection not in ('task_ids','project_ids'):
+            raise ValueError('Invalid member')
+        goal=self.get_goal(goal_id)
+        item=self.get_task(ident) if collection=='task_ids' else self.get_project(ident)
+        if item.get('deleted_at'):
+            raise ValueError('Unavailable')
+        ids=goal.setdefault(collection,[])
+        if linked and ident not in ids:
+            ids.append(ident)
+        if not linked and ident in ids:
+            ids.remove(ident)
+        return goal
 
     @audited('edit', 'goal', recover=True)
     def link_monthly_goal(self, goal_id, monthly_goal_id=None):
@@ -1354,7 +1411,8 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
                 # Refresh only today's plan; past selections remain historical records.
                 future_ids = {
                     task["id"] for task in self.list_tasks()
-                    if task.get("planned_date", "") > plan_date or task["status"] in ('waiting','paused','cancelled')
+                    if (task.get("planned_date", "") > plan_date and task.get('early_day')!=plan_date)
+                    or task["status"] in ('waiting','paused','cancelled')
                 }
                 changed = False
                 for field in ("task_ids", "big_rock_task_ids", "required_task_ids", "candidate_task_ids"):
@@ -1419,6 +1477,9 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
         task = self.get_task(task_id)
         rule = self.get_maintenance_rule(task['maintenance_rule_id']) if task.get('maintenance_rule_id') else None
         payload = {key: value for key, value in task.items() if key != 'daily_plan_undo'}
+        memberships=self.linked_goals('task_ids',task_id)
+        if memberships:
+            payload['goal_ids']=memberships
         return hashlib.sha256(json.dumps([payload, rule], sort_keys=True).encode()).hexdigest()
 
     @journal('act_on_daily_plan_task')
@@ -1429,7 +1490,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
             plan = self.get_daily_plan(plan_date, now=now)
             task = self.get_task(task_id)
             if (not plan or task.get('deleted_at')
-                    or task.get('planned_date', '') > plan_date
+                    or (task.get('planned_date', '') > plan_date and task.get('early_day')!=plan_date)
                     or version != self.daily_plan_task_version(task_id)):
                 raise ValueError('Stale daily plan operation')
             if action == 'add':
@@ -1812,7 +1873,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
         return self.data["summaries"].get(summary_date, "")
 
     def list_ideas(self):
-        return tuple(self.data["ideas"])
+        return tuple(i for i in self.data["ideas"] if not i.get('deleted_at'))
 
     def list_tasks(self):
         return tuple(task for task in self.data["tasks"] if not task.get("deleted_at"))
@@ -1862,6 +1923,8 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters):
             self._business_transaction_depth = depth + 1
             try:
                 yield
+                if not depth:
+                    reconcile(before,self.data)
                 self._business_transaction_depth = depth
                 self.save()
             except BaseException:

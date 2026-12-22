@@ -4,11 +4,12 @@ import {matches,keys,includes,compare} from './task-query'
 import {sources,statusLabel} from './tasks'
 import {computed,onUnmounted,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
+import BulkActions from './BulkActions.vue'
 import TaskColumns from './TaskColumns.vue'
 import {type Task} from './tasks'
 import type {Workspace} from './tasks-workspace'
 
-const props=defineProps<{data:Workspace;busy:boolean}>()
+const props=defineProps<{data:Workspace;busy:boolean;csrf:string}>()
 const emit=defineEmits<{refresh:[];open:[task:Task];toggle:[task:Task];save:[action:string,fields:Record<string,unknown>,after:()=>void]}>()
 const route=useRoute(),router=useRouter()
 const groups=[
@@ -19,6 +20,7 @@ const quick=[
  {key:'unfinished',label:'未完成'},{key:'due',label:'到期'},{key:'today',label:'今日到期'},
  {key:'unplanned',label:'未安排'},{key:'conflicts',label:'排期冲突'}
 ]
+const picked=ref<number[]>([])
 const savedId=ref(0),name=ref('')
 const selected=computed(()=>props.data.task_filters.find(i=>i.id===savedId.value))
 const f=ref<Record<string,string>>({})
@@ -59,7 +61,7 @@ function filter(key:string){
  f.value.status=''
  sync()
 }
-function reset(){savedId.value=0;name.value='';apply({})}
+function reset(){picked.value=[];savedId.value=0;name.value='';apply({})}
 function manage(operation:string){
  if(operation==='delete'&&!window.confirm('删除这条筛选？任务将保留。'))return
  const create=operation==='save'
@@ -132,7 +134,8 @@ function detail(task:Task){
  </section>
  <section class="surface list-panel" aria-label="任务结果">
   <div class="panel-heading"><h2>查询结果 · {{results.length}} 项</h2><label>排序 <select v-model="f.sort" @change="sync"><option value="">到期优先</option><option value="name">名称</option><option value="newest">最新建立</option></select></label></div>
-  <TaskColumns :data="data" :rows="rows" @toggle="emit('toggle',$event)" @open="emit('open',$event)" @detail="detail"/>
+  <BulkActions v-model="picked" :data="data" :rows="rows" :csrf="csrf" @save="(a,f,done)=>emit('save',a,f,done)"/>
+  <TaskColumns v-model:picked="picked" :data="data" :rows="rows" @toggle="emit('toggle',$event)" @open="emit('open',$event)" @detail="detail"/>
   <div v-if="!rows.length" class="empty-state">
    <p>{{data.tasks.length?'没有符合条件的记录':'暂无记录'}}</p>
    <a-button v-if="data.tasks.length" @click="reset">清除条件</a-button>

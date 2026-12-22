@@ -4,6 +4,7 @@ import {sourceLabel,statusLabel,type Task} from './tasks'
 import type {Workspace} from './tasks-workspace'
 const props=defineProps<{data:Workspace;rows:Task[]}>()
 defineEmits<{open:[task:Task];toggle:[task:Task];detail:[task:Task]}>()
+const picked=defineModel<number[]>('picked',{required:true})
 const labels:Record<string,string>={tags:'任务标签',owner:'所属项目',goal:'关联目标',status:'状态',priority:'象限',
  plan:'计划执行日',due:'到期时间',late:'逾期天数',description:'说明',linked:'关联项目',weight:'权重',entry:'来源',created:'创建时间',completed:'实际完成时间',next:'下一步'}
 const keys=Object.keys(labels),defaults=()=>keys.slice(0,8)
@@ -50,7 +51,7 @@ const records=computed(()=>props.rows.map(t=>({t,values:cells(t),tags:props.data
   <table><thead><tr><th>完成</th><th>名称</th><th v-for="k in visible" :key="k">{{labels[k]}}</th><th>操作</th></tr></thead>
    <tbody><tr v-for="{t,values,tags} in records" :key="t.id" class="workspace-item">
     <td><input type="checkbox" :disabled="t.status==='cancelled'||(t.status==='done'&&t.maintenance?.frequency==='completion_based')" :checked="t.status==='done'" :aria-label="'完成：'+t.title" @click.prevent="$emit('toggle',t)"></td>
-    <td><button class="task-name" @click="$emit('open',t)">{{t.title}}</button>
+    <td><label class="pick"><input type="checkbox" :aria-label="'批选：'+t.title" v-model="picked" :value="t.id">批选</label><button class="task-name" @click="$emit('open',t)">{{t.title}}</button>
      <small v-if="t.schedule_conflict" class="danger-text">排期冲突</small></td>
     <td v-for="k in visible" :key="k" :class="[k,{ 'danger-text':t.overdue&&k==='due'}]" :data-label="labels[k]">
      <template v-if="k==='tags'">
@@ -65,6 +66,7 @@ const records=computed(()=>props.rows.map(t=>({t,values:cells(t),tags:props.data
  </div>
 </template>
 <style scoped>
+.pick{display:flex;align-items:center;gap:6px;min-height:36px;font-size:13px;color:#60677d}
 summary{cursor:pointer;line-height:42px;color:var(--accent)}.fields,.fields span,.fields label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .fields{gap:10px 18px;padding:12px}.fields button{min-width:32px;min-height:34px;cursor:pointer}
 .scroll{overflow:auto;max-width:100%}table{border-spacing:0;width:100%;font-size:14px;text-align:left}

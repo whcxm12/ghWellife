@@ -3,6 +3,7 @@ from datetime import datetime, date, timedelta
 from urllib.parse import parse_qs, urlsplit
 from .task_management import StaleTaskError
 from .audit import audit_context
+from .project_state import ReopenRequired, approval
 
 from .plan_history import BEIJING
 
@@ -20,6 +21,9 @@ class TaskAPIHandlerMixin:
                                  for entry in task.get('postponements',[])]
         result['completion_note']=task.get('completion_note','')
         result['resume_date']=task.get('resume_date','')
+        result.update(estimate_minutes=task.get('estimate_minutes'),effort=task.get('effort',[]),
+                      total_minutes=tm.effort_minutes(task['id']),
+                      today_minutes=tm.effort_minutes(task['id'],now.date().isoformat()))
         result['tag_ids']=task.get('tag_ids',[])
         result['linked_projects']=[p['id'] for p in tm.list_projects()
                                    if any(l['task_id']==task['id'] for l in p.get('task_links',[]))]
@@ -95,6 +99,7 @@ class TaskAPIHandlerMixin:
                     'date': now.date().isoformat(),
                     'plan_date': plan_date,
                     'settings': tm.get_daily_plan_settings(),
+                    'goal_names':{g['id']:g['title'] for g in tm.list_goals()},
                     'tasks': projections,'tags':tm.list_tags(),
                     'summary': {'completed_count': completed_count, 'task_count': len(selected),
                         'big_rock_count': sum(task['id'] in plan['big_rock_task_ids'] for task in selected),
@@ -127,6 +132,7 @@ class TaskAPIHandlerMixin:
             data = self.read_json(size_status=413, size_error='request_size', content_error='content_type', invalid_error='invalid_fields')
             if data is None:
                 return True
+            reopen=data.pop('reopen_version','')
             csrf = data.get('csrf_token')
             if not isinstance(csrf, str) or not self.has_valid_csrf({'csrf_token': csrf}):
                 self.task_json({'error': 'csrf'}, 403)
@@ -134,13 +140,13 @@ class TaskAPIHandlerMixin:
             if undo:
                 if set(data) != {'event_id', 'csrf_token'} or not isinstance(data['event_id'], str):
                     raise ValueError('Invalid undo fields')
-                with audit_context(platform='web'):
+                with audit_context(platform='web'), approval(reopen,self.now or datetime.now(BEIJING)):
                     self.task_management.undo_task_edit(data['event_id'])
                 self.task_json({'saved': True})
                 return True
             if plan_action or plan_settings:
                 tm = self.task_management
-                with tm.lock, audit_context(platform='web'):
+                with tm.lock, audit_context(platform='web'), approval(reopen,self.now or datetime.now(BEIJING)):
                     now = (self.now or datetime.now(BEIJING)).astimezone(BEIJING)
                     if plan_settings:
                         if set(data) != {'daily_plan_limit','big_rock_limit','generation_time','csrf_token'} or any(not isinstance(data[k], str) for k in ('daily_plan_limit','big_rock_limit','generation_time')):
@@ -164,14 +170,16 @@ class TaskAPIHandlerMixin:
                     self.task_json({'saved':True})
                     return True
             required = {'id','version','title','description','project_id','planned_date','due_at'}
-            required.update(set(data) & {'weight','immediate_response','value_basis','next_action','tag_ids'})
+            required.update(set(data) & {'weight','immediate_response','value_basis','next_action','tag_ids','estimate_minutes','goal_ids'})
             if set(data) != required | {'csrf_token'} or type(data['id']) is not int or data['id'] <= 0:
                 raise ValueError('Invalid fields')
             tm = self.task_management
-            with tm.lock, audit_context(platform='web'):
+            with tm.lock, audit_context(platform='web'), approval(reopen,self.now or datetime.now(BEIJING)):
                 task = tm.edit_task(**{('task_id' if key == 'id' else key): data[key] for key in required})
                 result = self.task_projection(task, (self.now or datetime.now(BEIJING)).astimezone(BEIJING))
             self.task_json({'task': result})
+        except ReopenRequired as exc:
+            self.task_json(exc.response(),409)
         except StaleTaskError:
             self.task_json({'error': 'undo_conflict' if undo else 'stale_version', 'message': 'Task changed; refresh before editing.'}, 409)
         except KeyError:

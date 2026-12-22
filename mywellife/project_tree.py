@@ -6,7 +6,7 @@ import json
 
 def tree_version(data):
     events = [event['id'] for event in data['audit_events'] if event['object_type'] == 'project']
-    payload = json.dumps([data['projects'], events], sort_keys=True)
+    payload = json.dumps([data['projects'], events,[(g['id'],g['project_ids']) for g in data['goals'] if g.get('project_ids')]], sort_keys=True)
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -33,9 +33,6 @@ def project_fields(projects, ident, title, *, purpose='', description='', expect
         if current in seen:
             raise ValueError('此调整会形成循环，项目关系未改变')
         seen.add(current)
-        if indexed[current]['status'] == 'completed' and (
-                ident not in indexed or indexed[ident].get('parent_project_id') != parent_project_id):
-            raise ValueError('请先重开已完成的母项目')
         current = indexed[current].get('parent_project_id')
     return dict(fields, parent_project_id=parent_project_id)
 
@@ -49,10 +46,11 @@ def progress(data, root):
     scope, pending, links = set(), [root], {}
     while pending:
         ident = pending.pop()
-        if ident in scope:
+        if ident in scope or projects[ident]['status']=='cancelled':
             continue
         scope.add(ident)
         pending.extend(children.get(ident, ()))
+        pending.extend(projects[ident].get('references',[]))
         for link in projects[ident].get('task_links', []):
             if link['counted']:
                 links.setdefault(link['task_id'], []).append(link['weight'])

@@ -48,6 +48,12 @@
 |AC-42|P04.1|R3 R7|TM07|六状态、恢复及延期历史、完成日期与下期确认、取消回读|task_workflows.lifecycle test_task_workflows.test_lifecycle_and_postponement test_task_workflows.test_completion_details_and_next_date|
 |AC-43|P04.1|R3 R7|TM09|多标签组合与管理、相对日期跨周重算、默认和显式链接|task_workflows.filters test_task_workflows.test_saved_filters_relative_dates|
 |AC-44|P04.2|R3 R7|TM12|项目定位、子项目、关联预览取消、项目内连续创建与来源|task_workflows.projects test_task_workflows.test_project_creation_source_and_link|
+|AC-45|P04.1 P03|R3 R7|TM10|预览不写、排除项、清单确认与变更后整组停止|task_planning.bulk test_task_planning.test_batch_preflight_and_atomic_commit test_task_planning.test_early_finish_and_plan_overrides|
+|AC-46|P03 P04.1 P06|R3 R7|TM11|按实际投入日期多次记账、补录与取消后保留|task_planning.effort test_task_planning.test_effort_by_day|
+|AC-47|P04.3|R3 R7|TM13|主动重复转化、已有事项和删除恢复原想法|task_planning.ideas test_task_planning.test_repeated_idea_conversions|
+|AC-48|P04.2|R3 R7|TM14|项目有效事项阻止结项、受影响上级与关联项目重开确认|task_planning.closure test_task_planning.test_closure_and_reopen_all_affected|
+|AC-49|P05 P04.1 P04.2|R3 R7|TM18|复用工作、嵌套取消、引用保留原树、组合确认与防环|task_planning.composition test_task_planning.test_goal_composition_reference_move_and_cycle test_task_planning.test_goal_reuse_and_bulk_operations|
+|AC-50|P04.4 P03|R3 R7|TM25|首次到期时刻、完成周期、跨期积压限制与恢复并发|task_planning.backlog test_task_planning.test_one_known_occurrence test_task_planning.test_backlog_across_restart test_task_planning.test_early_finish_and_plan_overrides|
 
 ## 使用边界
 

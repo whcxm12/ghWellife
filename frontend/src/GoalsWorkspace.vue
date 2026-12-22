@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {statusLabel} from './tasks'
+import GoalWork from './GoalWork.vue'
+import {emptyWork,workCount} from './goals'
 import GoalList from './GoalList.vue'
 import {kinds,period,preference,parents,remember} from './period'
 import {useReceipt} from './use-receipt'
@@ -17,6 +19,13 @@ const directions:Record<string,string>={minimum:'至少达到',reduce:'降低至
 const form=ref({period_type:'week',period:'',title:'',completion_criterion:'',kind:'qualitative',target_value:'',parent_goal_id:null as number|null})
 const ai=ref({period_type:'week',period:'',guidance:'',include_notes:false,notes:'',include_attachments:false,attachment_text:'',model_id:''})
 const parentId=ref<number|null>(null)
+const work=ref(emptyWork()),addition=ref(emptyWork())
+watch(()=>route.path,()=>{addition.value=emptyWork()})
+async function addWork(){
+ if(!selected.value||!data.value)return
+ const result=await run('goal-work',{id:selected.value.id,work:addition.value,work_version:data.value.work_version},'已关联，目标与事项已更新')
+ if(result)addition.value=emptyWork()
+}
 const {send,verifying}=useReceipt()
 const guard=router.beforeEach(()=>!verifying.value&&!busy.value)
 onUnmounted(guard)
@@ -27,6 +36,7 @@ watch(()=>route.fullPath,()=>{
  creating.value=['#create-month-title','#create-week-title'].includes(route.hash)
 },{immediate:true})
 function resetCreate(){
+ work.value=emptyWork()
  indicator.value=blankIndicator()
  createDay.value=day.value||data.value!.periods.current_day
  Object.assign(form.value,{period_type:kind.value,title:'',completion_criterion:'',kind:'qualitative',target_value:'',parent_goal_id:null})
@@ -72,7 +82,8 @@ async function create(){
  if(!createDay.value)return
  const metric=indicator.value
  const extra=form.value.kind==='quantitative'?{indicator:{...metric,increment:metric.direction==='minimum'?metric.increment:''}}:{}
- const result=await run('goal-create',{...form.value,period:child.value.period,...extra},'目标已保存')
+ const selection=workCount(work.value)?{work:work.value,work_version:data.value!.work_version}:{}
+ const result=await run('goal-create',{...form.value,...selection,period:child.value.period,...extra},'目标已保存')
  if(result){
  kind.value=form.value.period_type;remember(kind.value);day.value=createDay.value
  creating.value=false
@@ -117,6 +128,11 @@ onMounted(loadWorkspace)
  <form @submit.prevent="run('goal-parent',{id:selected.id,parent_goal_id:parentId,revision:data.revision},'上级目标已保存')">
   <label>调整上级<select v-model="parentId" :disabled="busy||verifying"><option :value="null">独立目标</option><option v-for="g in parents(data.goals,selected)" :key="g.id" :value="g.id">{{g.period}} · {{g.title}}</option></select></label>
   <a-button html-type="submit" :loading="busy" :disabled="verifying&&pendingAction!=='goal-parent'">{{verifying&&pendingAction==='goal-parent'?'核实保存结果':'保存上级'}}</a-button></form>
+ <h3>关联项目</h3>
+ <p v-for="id in selected.project_ids" :key="id"><router-link :to="'/projects/'+id+'/'">{{data.projects.find(p=>p.id===id)?.title||'项目 #'+id}}</router-link></p>
+ <form @submit.prevent="addWork"><fieldset class="task-edit" :disabled="busy||verifying">
+  <GoalWork :data="data" :csrf="csrf" :goal="selected.id" v-model="addition"/>
+ </fieldset><a-button v-if="workCount(addition)" type="primary" html-type="submit" :disabled="busy">{{verifying?'核实关联结果':'确认关联工作'}}</a-button></form>
  <h3>关联任务</h3><ul class="goal-list"><li v-for="{id,task} in linkedTasks" :key="id">
   <template v-if="task"><router-link :to="'/tasks/'+id+'/'">{{task.title}}</router-link><span>{{status(task.status)}}</span></template>
   <span v-else>任务 #{{id}} · 已删除或无法读取</span>
@@ -146,6 +162,7 @@ onMounted(loadWorkspace)
   </template>
   <label>登记时实际值<input v-model="indicator.actual" inputmode="decimal" :required="!!baselineNeeded&&indicator.source==='registration'"></label>
  </template>
+ <GoalWork :data="data" :csrf="csrf" v-model="work"/>
  </fieldset><a-button html-type="submit" type="primary" :loading="busy">{{verifying?'核实保存结果':'保存目标'}}</a-button><a-button :disabled="busy||verifying" @click="closeCreate">取消</a-button></form></a-drawer>
  <GoalList v-model:kind="kind" v-model:day="day" :today="data.periods.current_day" :goals="data.goals"/>
  <section class="panel"><h2>AI 目标草稿</h2><p class="muted">仅发送任务名称、状态、周期与指导。备注和附件仅在主动勾选后发送。</p><form @submit.prevent="generate"><label for="draft-model">目标草稿模型</label><a-select id="draft-model" aria-label="目标草稿模型" v-model="ai.model_id" :options="data.models.map(m=>({value:String(m.id),label:m.name}))"/>

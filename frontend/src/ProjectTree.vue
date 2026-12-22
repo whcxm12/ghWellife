@@ -4,7 +4,7 @@ import type {Workspace} from './tasks-workspace'
 type Project=Workspace['projects'][number]
 const props=defineProps<{data:Workspace;project?:Project|null;busy:boolean;error:string}>()
 const emit=defineEmits<{save:[action:string,payload:Record<string,unknown>,after:()=>void];refresh:[]}>()
-const blank=()=>({title:'',description:'',purpose:'',expected_outcome:'',planned_start:'',planned_end:'',parent_project_id:null as number|null})
+const blank=()=>({goal_ids:[] as number[],title:'',description:'',purpose:'',expected_outcome:'',planned_start:'',planned_end:'',parent_project_id:null as number|null})
 const form=ref(blank()),editing=ref(false),preview=ref(false),version=ref(''),message=ref('')
 const titleInput=ref<HTMLInputElement>(),trigger=ref<{$el:HTMLButtonElement}>()
 const map=computed(()=>new Map(props.data.projects.map(p=>[p.id,p])))
@@ -69,13 +69,13 @@ async function jump(){
 const children=computed(()=>props.data.projects.filter(p=>p.parent_project_id===props.project?.id))
 const descendants=computed(()=>props.data.projects.filter(p=>ancestors(p.parent_project_id).some(a=>a.id===props.project?.id)))
 const name=(id:number|null)=>id?map.value.get(id)?.title:'顶层'
-const status:Record<string,string>={active:'进行中',not_started:'未开始',completed:'已完成'}
+const status:Record<string,string>={active:'进行中',pending:'待确认',paused:'已暂停',cancelled:'已取消',not_started:'未开始',completed:'已完成'}
 const initial=ref(blank()),returnFocus=ref(false)
 const child=ref(false)
 function edit(keep=false,createChild=false){
  if(!keep)child.value=createChild
  const p=child.value?null:props.project
- const updated=p?{title:p.title,purpose:p.purpose,expected_outcome:p.expected_outcome,description:p.description,
+ const updated=p?{goal_ids:[...p.goal_ids],title:p.title,purpose:p.purpose,expected_outcome:p.expected_outcome,description:p.description,
   planned_start:p.planned_start,planned_end:p.planned_end,parent_project_id:p.parent_project_id}:blank()
  if(child.value)updated.parent_project_id=props.project!.id
  const draft={...updated}
@@ -116,6 +116,10 @@ function selectTask(id:number){
  counted.value=!!row?.counted;override.value=String(row?.weight??'')
 }
 watch(()=>props.project?.id,()=>selectTask(0))
+function setState(status:string){
+ if(status==='cancelled'&&!window.confirm('确认取消项目？保留原有记录。'))return
+ emit('save','project-state',{id:props.project!.id,status},()=>{})
+}
 function saveLink(remove=false){
  if(!props.project||!linked.value)return
  emit('save','project-link',{id:props.project.id,task_id:linked.value,tree_version:props.data.project_version,
@@ -137,6 +141,9 @@ function saveLink(remove=false){
    <label>项目目的<textarea v-model="form.purpose"/></label>
    <label>说明<textarea v-model="form.description"/></label>
    <label>预期成果<textarea v-model="form.expected_outcome"/></label>
+   <fieldset v-if="Object.keys(data.goal_names).length"><legend>项目关联目标</legend>
+    <label class="check" v-for="(title,id) in data.goal_names" :key="id"><input type="checkbox" v-model="form.goal_ids" :value="Number(id)">{{title}}</label>
+   </fieldset>
    <label>计划开始<input v-model="form.planned_start" type="date"/></label>
    <label>计划结束<input v-model="form.planned_end" type="date"/></label>
    <a-alert v-if="message" type="warning" role="alert">{{message}}</a-alert>
@@ -153,6 +160,18 @@ function saveLink(remove=false){
   </form>
   <template v-if="project">
    <p>母项目 · {{name(project.parent_project_id)}}　{{status[project.status]}}</p>
+   <p>实际起止 · {{project.started_at?.slice(0,10)||'尚未开始'}} 至 {{project.completed_at?.slice(0,10)||'尚未结束'}}</p>
+   <p v-if="!project.progress?.count">{{project.status==='completed'?'无任务':'尚未拆分任务'}}</p>
+   <div v-if="project.status!=='completed'" class="drawer-actions">
+    <a-button v-if="['paused','cancelled'].includes(project.status)" @click="setState('active')">恢复项目</a-button>
+    <a-button v-else @click="setState('paused')">暂停项目</a-button>
+    <a-button v-if="project.status!=='cancelled'" @click="setState('cancelled')">取消项目</a-button>
+   </div>
+   <p v-if="project.blockers[0].length||project.blockers[1].length" role="status">
+    结项前请完成、取消或移出未完成的任务，确认或调整未完成的子项目。
+    <router-link v-for="id in project.blockers[0]" :key="'t'+id" :to="'/tasks/'+id+'/'">{{data.tasks.find(t=>t.id===id)?.title}}</router-link>
+    <router-link v-for="id in project.blockers[1]" :key="'p'+id" :to="'/projects/'+id+'/'">{{name(id)}}</router-link>
+   </p>
    <p>说明 · {{project.description||'未填写'}}</p>
    <p>计划 · {{project.planned_start||'未安排'}} 至 {{project.planned_end||'未安排'}}</p>
    <section v-if="project.progress" class="progress">
@@ -176,6 +195,8 @@ function saveLink(remove=false){
      <a-button v-if="project.task_links?.some(l=>l.task_id===linked)" @click="saveLink(true)">解除关联</a-button></div>
     </form>
    </section>
+   <p v-if="project.references.length">引用项目（保留原树）</p>
+   <router-link v-for="id in project.references" :key="id" :to="'/projects/'+id+'/'">{{name(id)}}</router-link>
    <p>直接下级 · {{children.length}} 项</p>
   </template>
   <template v-else>

@@ -16,7 +16,7 @@ def completed_at(now, actual):
 class TaskLifecycle:
     @journal('task_transition')
     def transition(self, task_id, status, now, *, confirmed=False, resume_date='', actual='',
-                   note='', following='', create_next=False):
+                   note='', following='', create_next=False, extra_minutes=None):
         task=self.get_task(task_id)
         if task.get('deleted_at') or (task['status']=='cancelled' and not confirmed):
             raise ValueError('Confirm recovery')
@@ -36,11 +36,13 @@ class TaskLifecycle:
                 rule=self.get_maintenance_rule(task['maintenance_rule_id'])
                 if rule['frequency']=='completion_based' and not confirmed:
                     raise ValueError('Confirm next occurrence')
-        elif actual or note or following or create_next:
+        elif actual or note or following or create_next or extra_minutes is not None:
             raise ValueError('Unexpected completion fields')
         self.set_task_status(task_id,status,when.isoformat(),persist=False)
         task['resume_date']=resume_date
         if status=='done':
+            if extra_minutes is not None:
+                self.log_effort(task_id,when.date().isoformat(),extra_minutes,note,now)
             task['completion_note']=note
             if following:
                 task['next_action']=following

@@ -92,9 +92,13 @@ class FeishuTasksTests(unittest.TestCase):
         task = self.saved('idea-task', {'id': idea})['id']
         project = self.saved('idea-project', dict(id=idea, title='虚构项目', purpose='虚构目的', expected_outcome='虚构成果'))['id']
         project_task = self.saved('project-task', dict(id=project, title='虚构子任务'))['id']
+        with self.assertRaises(ValueError):
+            self.tm.complete_project(project, True)
+        self.saved('status',dict(self.version(project_task),status='done',confirmed=False))
         self.saved('project-complete', dict(id=project, confirmed=True))
         self.assertEqual(self.tm.get_project(project)['status'], 'completed')
         self.saved('project-reopen', dict(id=project))
+        self.saved('status',dict(self.version(project_task),status='todo',confirmed=False))
         self.saved('status', dict(self.version(task), status='in_progress', confirmed=False))
         self.saved('priority-inputs', dict(self.version(task), value_basis='核心目标', immediate_response=True))
         self.saved('priority-override', dict(self.version(task), priority_override='important_urgent'))

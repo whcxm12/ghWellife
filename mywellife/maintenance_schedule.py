@@ -11,6 +11,13 @@ def local(now):
     return now.astimezone(ZONE) if now.tzinfo else now.replace(tzinfo=ZONE)
 
 
+def backlog(tm,rule):
+    if not rule.get('id'):
+        return 0
+    return sum(1 for task in tm.list_maintenance_tasks(rule['id'])
+               if not task.get('deleted_at') and task['status'] not in ('done','cancelled'))
+
+
 def candidate(tm, fields, rule_id=None):
     old = tm.get_maintenance_rule(rule_id) if rule_id else {}
     kind = fields.get('frequency')
@@ -31,6 +38,10 @@ def candidate(tm, fields, rule_id=None):
     if end and end<start:
         raise ValueError('End before start')
     result.update(start_date=start,end_date=end)
+    limit=fields.get('limit_backlog',old.get('limit_backlog',False))
+    if type(limit) is not bool:
+        raise ValueError('Invalid backlog setting')
+    result['limit_backlog']=limit or kind=='completion_based'
     if kind=='daily':
         return result
     if kind=='interval':
@@ -114,13 +125,16 @@ def dates(rule, today):
 def occurrences(tm, rule, now, forecast=False):
     now = local(now)
     taken = {t.get('maintenance_due_date') for t in tm.data['tasks']
-             if rule.get('id') and t.get('maintenance_rule_id') == rule['id']}
+             if rule.get('id') and t.get('maintenance_rule_id') == rule['id']
+             and (rule['frequency']!='completion_based' or t.get('cycle',0)==rule.get('cycle',0))}
     taken.update(rule.get('skipped', {}))
     start=date.fromisoformat(rule['start_date']) if rule.get('start_date') else date.min
     end=date.fromisoformat(rule['end_date']) if rule.get('end_date') else date.max
     if now.date()>end or (not forecast and now.date()<start):
         return
     window = now.date()+timedelta(days=rule['lead_days'])
+    limited=rule.get('limit_backlog') or rule['frequency']=='completion_based'
+    blocked=limited and backlog(tm,rule)>0
     future = 0
     for day in dates(rule, now.date()):
         if day<start:
@@ -135,7 +149,10 @@ def occurrences(tm, rule, now, forecast=False):
         due = key+'T'+rule.get('due_time','18:00')
         expired = local(datetime.fromisoformat(due)) <= now
         if not expired:
+            if blocked:
+                break
             future += 1
+            blocked=limited
         yield dict(generation=max(start,day-timedelta(days=rule['lead_days'])).isoformat(),
                    planned_date=key, due_at=due, expired=expired, immediate=not expired and start<=now.date() and day<=window)
 
@@ -156,7 +173,7 @@ def preview(tm, now, fields, rule_id=None):
         if not item['expired'] and len(rows)<5:
             rows.append(item)
         immediate += item['immediate']
-    return dict(rows=rows, immediate=immediate)
+    return dict(rows=rows, immediate=immediate,backlog=backlog(tm,rule))
 
 
 def generate(tm, rules, now):
@@ -173,6 +190,8 @@ def generate(tm, rules, now):
                         source_idea_id=None, created_at=local(now).isoformat(),
                         maintenance_rule_id=rule['id'], maintenance_due_date=key,
                         planned_date=key, due_at=item['due_at'])
+            if rule['frequency']=='completion_based':
+                task['cycle']=rule.get('cycle',0)
             tm.data['next_task_id'] += 1
             tm.data['tasks'].append(task)
             created.append(task)

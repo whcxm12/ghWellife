@@ -6,7 +6,7 @@ import type {Rule} from './tasks-workspace'
 const props=defineProps<{rule?:Rule|null;today:string;csrf:string;busy:boolean;error:string;checking:boolean}>()
 const emit=defineEmits<{close:[];save:[fields:Record<string,unknown>];verify:[]}>()
 const r=props.rule
-const form=ref({title:r?.title||'',frequency:r?.frequency||'weekly',weekdays:r?.weekdays.slice()||[],
+const form=ref({limit_backlog:!!r?.limit_backlog,title:r?.title||'',frequency:r?.frequency||'weekly',weekdays:r?.weekdays.slice()||[],
  origin:r?.origin||props.today,annual:r?.annual||'01-01',month_days:r?.month_days.length?r.month_days.slice():[Number(r?.day_of_month||10)],
  start_date:r?r.start_date:props.today,end_date:r?.end_date||'',
  due_time:r?.due_time||'18:00',lead_days:String(r?.lead_days||0),day_of_month:String(r?.day_of_month||10),
@@ -14,7 +14,7 @@ const form=ref({title:r?.title||'',frequency:r?.frequency||'weekly',weekdays:r?.
 const payload=computed(()=>({...form.value,...(r?{id:r.id,rule_version:r.rule_version}:{}),lead_days:String(form.value.lead_days),
  day_of_month:String(form.value.day_of_month),interval_days:String(form.value.interval_days)}))
 const title=ref<HTMLInputElement>(),reading=ref(false),warning=ref('')
-const forecast=ref<{immediate:number;rows:{planned_date:string;generation:string;due_at:string}[]}>()
+const forecast=ref<{backlog:number;immediate:number;rows:{planned_date:string;generation:string;due_at:string}[]}>()
 const locked=computed(()=>reading.value||props.busy||props.checking)
 watch(payload,()=>{forecast.value=undefined;warning.value=''},{deep:true})
 async function preview(){
@@ -57,13 +57,16 @@ async function preview(){
     <label>结束日（含当天，留空长期有效）<input v-model="form.end_date" type="date"></label>
     <template v-if="form.frequency==='completion_based'"><label for="rule-first">首次到期日</label><input id="rule-first" type="date" v-model="form.first_due_date" required>
      <label for="rule-interval">完成后间隔天数</label><input id="rule-interval" type="number" min="1" v-model="form.interval_days" required></template>
+    <label v-if="form.frequency!=='completion_based'"><input type="checkbox" v-model="form.limit_backlog">上一期未完成时，暂停生成下一期</label>
+    <p v-else>只预览已确定的期次。完成后按实际完成日计算下一期。</p>
     <label for="rule-clock">到期时间（北京时间）</label><input type="time" id="rule-clock" v-model="form.due_time" required>
     <label for="rule-lead">提前生成天数</label><input id="rule-lead" type="number" min="0" v-model="form.lead_days" required>
    </fieldset>
    <a-button html-type="submit" :disabled="locked" :loading="reading">预览期次</a-button>
    <div v-if="forecast" role="status">
     <strong>立即生成 {{forecast.immediate}} 项 · 保存时重新核对</strong>
-    <p v-if="!forecast.rows.length">暂无可生成的期次，请检查到期时间或运行状态。</p>
+    <p v-if="forecast.backlog">当前积压 {{forecast.backlog}} 期{{form.limit_backlog||form.frequency==='completion_based'?'，完成后再检查窗口内未到期的下一期。':'，仍按排期生成。'}}</p>
+    <p v-else-if="!forecast.rows.length">暂无可生成的期次，请检查到期时间或运行状态。</p>
     <p v-for="row in forecast.rows" :key="row.due_at">生成 {{row.generation}} · 计划 {{row.planned_date}} · 到期 {{row.due_at.replace('T',' ')}}</p>
    </div>
    <a-alert v-if="warning||error" type="error" role="alert">{{warning||error}}</a-alert>

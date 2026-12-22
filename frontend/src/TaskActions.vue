@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DurationFields from './DurationFields.vue'
 import {ref,computed} from 'vue'
 import {statusLabel,type Task} from './tasks'
 const props=defineProps<{task:Task;busy:boolean;today:string}>()
@@ -9,6 +10,7 @@ const following=ref(initial.next_action||''),create=ref(false),move=ref(false),c
 const onHold=computed(()=>['paused','waiting'].includes(status.value))
 const locked=computed(()=>props.task.status==='done'&&props.task.maintenance?.frequency==='completion_based')
 const id=computed(()=>({id:props.task.id,version:props.task.version}))
+const extra=ref<number|null>(null)
 const clock=ref('')
 const target=computed(()=>{
  if(choice.value==='custom')return custom.value
@@ -21,7 +23,7 @@ function submit(){
  if(status.value==='cancelled'&&!window.confirm('确认取消任务？将保留历史并退出项目进度。'))return
  const done=status.value==='done'
  emit('act','transition',{...id.value,status:status.value,confirmed:false,resume_date:onHold.value?resume.value:'',
-  actual:done?actual.value:'',note:done?note.value:'',following:done?following.value:'',create_next:done&&create.value})
+  actual:done?actual.value:'',note:done?note.value:'',following:done?following.value:'',create_next:done&&create.value,extra_minutes:done?extra.value:null})
 }
 function restore(){
  if(window.confirm('确认恢复为待办？'))emit('act','status',{...id.value,status:'todo',confirmed:true})
@@ -46,6 +48,8 @@ function restore(){
     <template v-if="onHold"><label>恢复日（可选）<input type="date" v-model="resume" :min="today"></label><small>到期提醒与项目进度保留。留空时手动恢复。</small></template>
     <template v-if="status==='done'">
      <label>实际完成时间（北京时间）<input type="datetime-local" v-model="actual"></label>
+     <DurationFields v-model="extra" label="尚未登记的投入"/>
+     <small>仅补本次未登记的部分，计入实际完成日。</small>
      <label>完成说明<textarea v-model="note"/></label>
      <label>下一步内容<input v-model="following" :required="create" maxlength="500"></label>
      <label class="check"><input type="checkbox" v-model="create">将下一步建为后续任务</label>
