@@ -12,6 +12,9 @@ from .ideas import Ideas
 from .task_bulk import TaskBulk
 from .goal_work import GoalWork
 from .goal_scope import Scope
+from .goal_cycle import GoalCycle
+from .rule_cycle import RuleCycle
+from .day_targets import DayTargets
 from .work_archive import WorkArchive
 from .project_state import reconcile, guarded, blockers, members
 from .plan_history import plan_history
@@ -71,7 +74,7 @@ class StaleTaskError(ValueError):
     pass
 
 
-class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBulk, GoalWork, Scope, WorkArchive):
+class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBulk, GoalWork, Scope, WorkArchive, GoalCycle, RuleCycle, DayTargets):
     def __init__(self, data_file=None):
         self.data_file = (
             Path(data_file)
@@ -787,17 +790,12 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
             return hours
 
     def get_task_priority(self, task, now):
-        current_periods = {v for k, v in self.get_goal_period_context(now).items() if k.startswith("current_")}
-        linked_goals = [
-            goal
-            for goal in self.data["goals"]
-            if task["id"] in goal["task_ids"]
-            and goal["period"] in current_periods
-        ]
+        linked_goals = self.priority_goals(task['id'], now.date().isoformat())
         value_basis = task.get("value_basis", "")
         important = bool(linked_goals or value_basis)
         threshold = self.data["urgency_threshold_hours"]
-        urgent = bool(task.get("immediate_response"))
+        immediate = task.get("immediate_response") and task['status'] not in ('done','cancelled')
+        urgent = bool(immediate)
         reasons = []
         if linked_goals:
             reasons.append(
@@ -809,7 +807,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
             reasons.append(f"价值依据：{value_basis}，具有长期收益或不可替代职责。")
         if not important:
             reasons.append("未关联当前目标，也未记录价值依据，暂判为不重要。")
-        if task.get("immediate_response"):
+        if immediate:
             reasons.append("本人标记需要立即响应，判定为紧急。")
         due_at = task.get("due_at", "")
         if due_at and task["status"] not in ("done","cancelled"):
@@ -916,7 +914,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
             raise ValueError("A weekly goal can only link a monthly goal")
         with self.lock:
             goal = {
-                "id": self.data["next_goal_id"],
+                "id": self.data["next_goal_id"], "track_history": True,
                 "period_type": period_type,
                 "period": period,
                 "title": title,
@@ -939,7 +937,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
     @audited('edit', 'goal', recover=True)
     def save_goal_progress(self, goal_id, actual_value="", achieved=False, updated_at=None):
         with self.lock:
-            goal = self.get_goal(goal_id)
+            goal = self.mutable_goal(goal_id)
             if goal["kind"] == "quantitative":
                 if goal.get("indicator"):
                     indicators.number(actual_value)
@@ -959,7 +957,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
     @audited('edit', 'goal', recover=True)
     def add_task_to_goal(self, goal_id, task_id):
         with self.lock:
-            goal = self.get_goal(goal_id)
+            goal = self.mutable_goal(goal_id)
             task = self.get_task(task_id)
             if task["id"] not in goal["task_ids"]:
                 goal["task_ids"].append(task["id"])
@@ -973,7 +971,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
     def update_goal_member(self,goal_id,collection,ident,linked):
         if collection not in ('task_ids','project_ids'):
             raise ValueError('Invalid member')
-        goal=self.get_goal(goal_id)
+        goal=self.mutable_goal(goal_id)
         item=self.get_task(ident) if collection=='task_ids' else self.get_project(ident)
         if item.get('deleted_at'):
             raise ValueError('Unavailable')
@@ -996,7 +994,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
 
     @audited('edit', 'goal', recover=True)
     def link_goal_parent(self, goal_id, parent_goal_id):
-        goal = self.get_goal(goal_id)
+        goal = self.mutable_goal(goal_id)
         parent = validated_parent(self, goal['period_type'], goal['period'], parent_goal_id, goal_id)
         goal['parent_goal_id'] = parent_goal_id
         goal['monthly_goal_id'] = (parent_goal_id if parent and goal['period_type'] == 'week'
@@ -1014,7 +1012,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
         )
 
     def list_goals(self):
-        return tuple(self.data["goals"])
+        return tuple(g for g in self.data["goals"] if not g.get('deleted_at'))
 
     def get_goal(self, goal_id):
         for goal in self.data["goals"]:
@@ -1023,6 +1021,8 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
         raise KeyError(goal_id)
 
     def get_dashboard_goal_status(self, goal, today=None):
+        if goal.get('snapshot'):return goal['snapshot']['result']['progress']
+        if goal.get('cancelled_at'):return '已取消'
         if goal.get('indicator'):
             return indicators.measure(goal, today or datetime.now(BEIJING).date().isoformat())['progress']
         if goal["kind"] == "qualitative":
@@ -1260,7 +1260,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
             return rule
 
     def list_maintenance_rules(self):
-        return tuple(self.data["maintenance_rules"])
+        return tuple(r for r in self.data["maintenance_rules"] if not r.get('deleted_at'))
 
     def get_maintenance_rule(self, rule_id):
         for rule in self.data["maintenance_rules"]:
@@ -1283,6 +1283,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
             raise ValueError("Maintenance rule title is required")
         with self.lock:
             rule = self.get_maintenance_rule(rule_id)
+            if rule.get('deleted_at') or rule.get('terminated'):raise ValueError()
             try:
                 lead_days = int(lead_days)
             except ValueError as error:
@@ -1352,6 +1353,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
             raise ValueError("Invalid next due date")
         with self.lock:
             rule = self.get_maintenance_rule(rule_id)
+            if rule.get('deleted_at') or rule.get('terminated'):raise ValueError()
             if rule.get("frequency") != "completion_based":
                 raise ValueError("Not a completion-based maintenance rule")
             rule["next_due_date"] = next_due_date
@@ -1366,6 +1368,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
     def pause_completion_maintenance_rule(self, rule_id):
         with self.lock:
             rule = self.get_maintenance_rule(rule_id)
+            if rule.get('deleted_at') or rule.get('terminated'):raise ValueError()
             if rule.get("frequency") != "completion_based":
                 raise ValueError("Not a completion-based maintenance rule")
             rule["paused"] = True
@@ -1399,7 +1402,8 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
 
     @journal('generate_maintenance_tasks', automatic=True)
     def generate_maintenance_tasks(self, now):
-        return maintenance_schedule.generate(self, self.data["maintenance_rules"], now, automatic=True)
+        self.wake_rules(now)
+        return maintenance_schedule.generate(self, self.list_maintenance_rules(), now, automatic=True)
 
     @staticmethod
     def is_task_eligible_for_daily_plan(task, plan_date):
@@ -1600,10 +1604,11 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
                 task["id"]: self.get_task_priority(task, now)
                 for task in eligible_tasks
             }
+            targets = self.day_targets(plan_date)
             required_tasks = [
                 task
                 for task in eligible_tasks
-                if task.get("immediate_response")
+                if task["id"] in targets or task.get("immediate_response")
                 or (
                     task.get("due_at")
                     and task["due_at"][:10] <= plan_date
@@ -1632,8 +1637,9 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
                     task["id"],
                 )
             )
+            preferred = [task['id'] for task in required_tasks if task['id'] in targets]
             big_rocks = big_rock_candidates[
-                : min(self.data["big_rock_limit"], remaining_slots)
+                : min(max(0,self.data["big_rock_limit"]-len(preferred)), remaining_slots)
             ]
             selected_ids.update(task["id"] for task in big_rocks)
             remaining_slots -= len(big_rocks)
@@ -1661,7 +1667,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
             plan = {
                 "date": plan_date,
                 "task_ids": [task["id"] for task in selected_tasks],
-                "big_rock_task_ids": [task["id"] for task in big_rocks],
+                "big_rock_task_ids": (preferred if len(preferred)<=self.data["big_rock_limit"] else []) + [task["id"] for task in big_rocks],
                 "required_task_ids": [task["id"] for task in required_tasks],
                 "candidate_task_ids": [
                     task["id"]

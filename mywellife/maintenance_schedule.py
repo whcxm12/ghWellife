@@ -22,6 +22,7 @@ def backlog(tm,rule):
 
 def candidate(tm, fields, rule_id=None):
     old = tm.get_maintenance_rule(rule_id) if rule_id else {}
+    if old.get('deleted_at') or old.get('terminated'):raise ValueError('Closed rule')
     kind = fields.get('frequency')
     title = fields.get('title', '').strip()
     clock = fields.get('due_time', '18:00')
@@ -96,7 +97,7 @@ def recalculate(tm, rule):
 
 
 def dates(rule, today):
-    if rule.get('paused'):
+    if rule.get('paused') or rule.get('terminated') or rule.get('deleted_at'):
         return
     if rule['frequency'] == 'completion_based':
         yield date.fromisoformat(rule.get('next_due_date') or rule['first_due_date'])
@@ -202,7 +203,7 @@ def project_block(tm,rule):
 def generate(tm, rules, now, automatic=False):
     created = []
     for rule in rules:
-        if rule.get('paused'):
+        if rule.get('paused') or rule.get('terminated') or rule.get('deleted_at'):
             continue
         if automatic and (message:=project_block(tm,rule)):
             rule['project_block']=message

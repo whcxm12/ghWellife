@@ -17,6 +17,8 @@ import TaskList from './TaskList.vue'
 import TaskDrawer from './TaskDrawer.vue'
 import {type Task,sourceLabel,statusLabel} from './tasks'
 import RulesList from './RulesList.vue'
+import RuleActions from './RuleActions.vue'
+import DayActions from './DayActions.vue'
 import RuleEditor from './RuleEditor.vue'
 import type {Workspace,Rule} from './tasks-workspace'
 const props=defineProps<{csrf:string}>(),route=useRoute()
@@ -163,7 +165,7 @@ function deleteTask(){const t=activeTask.value;if(t)act('delete',{id:t.id,versio
 function editRule(){error.value='';ruleEditor.value=true}
 function ruleState(r:Rule){
  const today=data.value!.date
- return r.project_block?'需处理':r.paused?'已暂停':r.start_date>today?'未生效':r.end_date&&r.end_date<today?'已结束':'运行中'
+ return r.terminated?'已终止':r.paused?'已暂停':r.project_block?'需处理':r.paused?'已暂停':r.start_date>today?'未生效':r.end_date&&r.end_date<today?'已结束':'运行中'
 }
 function schedule(r:Rule){
  return (r.frequency==='weekly'?'每周'+r.weekdays.map(n=>'一二三四五六日'[n-1]).join('、'):
@@ -186,6 +188,7 @@ onMounted(refresh)
   <WorkChange removed :kind="parentPath==='/tasks/'?'task':'project'" :id="removed.id" :grouped="removed.grouped" :csrf="csrf" @save="act"/>
  </fieldset>
 </section>
+<section v-else-if="missing&&parentPath==='/maintenance-rules/'&&data?.removed_rules.some(r=>r.id===pageId)" class="surface"><h1>维护规则已删除</h1><router-link to="/tasks/recycle/">前往回收站恢复规则</router-link></section>
 <FrontendResult v-else-if="missing" :status="404"/>
 <div v-else class="tasks-workspace">
  <div class="page-heading">
@@ -203,6 +206,15 @@ onMounted(refresh)
  <a-alert v-if="checking" type="warning" role="alert">保存结果待核实，输入已保留。<a-button :loading="busy" @click="verify">核实保存结果</a-button></a-alert>
  <fieldset :disabled="busy||loading||!!loadError||!!checking" class="workspace-fields">
  <TagSettings v-if="section==='settings'" :tags="data.tags" @save="act"/>
+ <details v-if="section==='tasks'&&data.day_targets.length" class="surface">
+  <summary>日目标与大石头 · 已选 {{data.rocks.length}} / {{data.rock_limit}}</summary>
+  <p v-if="data.over_limit">今日计划已超量，保留原有任务。</p>
+  <p>优先推荐日目标，名额不足时请先取消一项大石头。</p>
+  <p v-for="t in data.tasks.filter(t=>t.status!=='done'&&t.in_plan&&(t.day_target||data?.rocks.includes(t.id)))" :key="t.id">
+   {{t.title}} {{t.day_target?' · 日目标':''}}
+   <a-button :disabled="!data.rocks.includes(t.id)&&data.rocks.length>=data.rock_limit" @click="act('day-action',{id:t.id,version:t.version,operation:'rock',choice:''})">{{data.rocks.includes(t.id)?'取消大石头':'选为大石头'}}</a-button>
+  </p>
+ </details>
  <TaskList :csrf="csrf" @refresh="refresh" @save="act" :busy="busy" v-if="section==='tasks'" :data="data" @open="openTask" @toggle="t=>act('status',{id:t.id,version:t.version,status:t.status==='done'?'todo':'done',confirmed:false})"/>
  <section v-if="idea" class="surface"><h2>从想法建立项目</h2><p class="plain-text">来源想法：{{idea.text}}</p><form class="workspace-form" @submit.prevent="act('idea-project',{id:idea.id,...projectForm},()=>go('/projects/'))"><label for="project-title">项目名称</label><a-input v-model="projectForm.title" :input-attrs="{id:'project-title',required:true}"/><label for="project-purpose">项目目的</label><textarea id="project-purpose" v-model="projectForm.purpose"/><label for="project-outcome">预期成果</label><textarea id="project-outcome" v-model="projectForm.expected_outcome"/><a-button html-type="submit" type="primary" :loading="busy">建立项目</a-button></form></section>
  <ProjectTree v-if="project||section==='projects'" :project="project" :data="data" :error="error" :busy="busy" @save="act" @refresh="refresh"/>
@@ -215,7 +227,9 @@ onMounted(refresh)
  <div v-if="projectScope==='children'"><p v-for="p in related.children" :key="p.id"><router-link :to="'/projects/'+p.id+'/'">{{p.title}}</router-link></p><p v-if="!related.children.length">暂无子项目</p></div>
  <div v-if="projectScope==='goals'"><p>项目及范围内任务关联的目标</p><p v-for="id in related.goals" :key="id"><router-link :to="'/goals/'+id+'/'">{{data.goal_names[id]}}</router-link></p><p v-if="!related.goals.length">暂无关联目标</p></div>
  </section>
- <section v-if="rule" class="surface"><h2>{{rule.title}}</h2><p role="alert" v-if="rule.project_block">{{rule.project_block}}</p><p>{{ruleState(rule)}} · 积压 {{rule.backlog}} 期 · {{rule.limit_backlog||rule.frequency==='completion_based'?'限制积压':'允许积压'}} · {{rule.start_date||'未限定'}} 至 {{rule.end_date||'长期有效'}}</p><p>{{schedule(rule)}}<span v-if="rule.first_due_date"> · 首次 {{rule.first_due_date}}</span> · 提前 {{rule.lead_days}} 天生成</p><p v-if="rule.frequency==='completion_based'">下次到期：{{rule.next_due_date||rule.first_due_date}} · {{ruleState(rule)}}</p><p class="muted">修改规则影响未来生成；已有实例的标题、日期和状态独立保留。删除实例后可暂停规则或重新指定下次日期。</p><a-button @click="editRule()">修改规则</a-button><template v-if="rule.frequency==='completion_based'"><a-button :disabled="busy||!!rule.paused" @click="act('rule-pause',{id:rule.id})">暂停规则</a-button><form class="workspace-form" @submit.prevent="act('rule-next',{id:rule.id,next_due_date:nextDate})"><label for="next-date">重新指定下次到期日（恢复运行）</label><input id="next-date" type="date" v-model="nextDate" required/><a-button html-type="submit" :loading="busy">保存下次日期</a-button></form></template><p v-for="(reason,day) in rule.skipped" :key="day">{{day}} · {{reason}}</p><h3>历次任务（含回收站）</h3></section>
+ <section v-if="rule" class="surface"><h2>{{rule.title}}</h2><p role="alert" v-if="rule.project_block">{{rule.project_block}}</p><p>{{ruleState(rule)}} · 积压 {{rule.backlog}} 期 · {{rule.limit_backlog||rule.frequency==='completion_based'?'限制积压':'允许积压'}} · {{rule.start_date||'未限定'}} 至 {{rule.end_date||'长期有效'}}</p><p>{{schedule(rule)}}<span v-if="rule.first_due_date"> · 首次 {{rule.first_due_date}}</span> · 提前 {{rule.lead_days}} 天生成</p><p v-if="rule.frequency==='completion_based'">下次到期：{{rule.next_due_date||rule.first_due_date}} · {{ruleState(rule)}}</p><p class="muted">修改规则影响未来生成；已有实例的标题、日期和状态独立保留。删除实例后可暂停规则或重新指定下次日期。</p><a-button v-if="!rule.terminated" @click="editRule()">修改规则</a-button>
+ <RuleActions :key="rule.id+'-'+rule.rule_version" :rule="rule" @save="act"/>
+ <template v-if="rule.frequency==='completion_based'&&!rule.paused"><form class="workspace-form" @submit.prevent="act('rule-next',{id:rule.id,next_due_date:nextDate})"><label for="next-date">重新指定下次到期日（恢复运行）</label><input id="next-date" type="date" v-model="nextDate" required/><a-button html-type="submit" :loading="busy">保存下次日期</a-button></form></template><p v-for="(reason,day) in rule.skipped" :key="day">{{day}} · {{reason}}</p><h3>历次任务（含回收站）</h3></section>
  <section v-if="!project&&!rule&&!idea&&!directTask&&section==='ideas'" class="surface"><h2>想法</h2><form class="workspace-form" @submit.prevent="act('idea',{text:ideaText})"><label for="idea-text">记录想法</label><textarea id="idea-text" v-model="ideaText" required/><a-button html-type="submit" type="primary" :loading="busy">保存想法</a-button></form><IdeasList :data="data" :busy="busy" @save="act" @task="item=>{fromIdea=item;creating=true}"/></section>
  <section v-if="!project&&!rule&&!idea&&!directTask&&section==='rules'" class="surface"><div class="panel-heading"><h2>维护规则</h2><a-button type="primary" @click="editRule()">新增维护规则</a-button></div><RulesList :rules="data.rules" :state="ruleState" :schedule="schedule" @open="id=>go('/maintenance-rules/'+id+'/')"/></section>
  <RecycleList v-if="section==='recycle'" :data="data" :csrf="csrf" @save="act"/>
@@ -225,8 +239,10 @@ onMounted(refresh)
  <span role="status" class="muted">{{list.length}} 项</span></div><article v-for="t in list" :key="t.id" class="workspace-item"><a-button v-if="!data.deleted.some(x=>x.id===t.id)" type="text" @click="openTask(t)">{{t.title}}</a-button><strong v-else>{{t.title}}（已删除）</strong><p>{{statusLabel[t.status]}} · {{data.projects.find(p=>p.id===t.project_id)?.title||'未关联项目'}}</p><p class="muted">计划 {{t.planned_date||'未安排'}} · 到期 {{t.due_at?.replace('T',' ')||'未设置'}} <span v-if="t.schedule_conflict"> · 排期冲突</span></p><a-button v-if="data.deleted.some(x=>x.id===t.id)" @click="go('/tasks/'+t.id+'/')">恢复任务</a-button><a-button v-else @click="go('/tasks/'+t.id+'/')">任务操作</a-button></article><a-empty v-if="!list.length" description="暂无符合条件的任务"/></section>
  <section v-if="directTask&&activeTask" class="surface task-operations"><div class="panel-heading"><h2>{{activeTask.title}}</h2><a-button @click="selectedId=activeTask?.id||null">详情与编辑</a-button></div><p>创建来源：{{data.ideas.find(i=>i.id===activeTask?.source_idea_id)?.text||sourceLabel(activeTask,data.projects)}}</p><p v-if="activeTask.converted_project">转换项目 #{{activeTask.converted_project}} · 原完成时间 {{activeTask.prior_completion||'未完成'}}</p>
  <WorkChange kind="task" :id="activeTask.id" :csrf="csrf" :maintenance="!!activeTask.maintenance_rule_id" @save="act"/>
+ <DayActions :task="activeTask" @save="act"/>
+ <p v-if="activeTask.day_target">已设为日目标。暂停或取消任务时，可用上方操作同步移除日目标。</p>
  <p>当前象限：{{activeTask.priority.label||activeTask.priority.quadrant_label||'待评估'}}</p><EffortLog :key="activeTask.id" :task="activeTask" :today="data.date" :busy="busy" @act="act"/><TaskActions :key="activeTask.id+'-'+actionRevision" :task="activeTask" :busy="busy" :today="data.date" @act="act"/><form class="workspace-form" @submit.prevent="taskAct('priority-inputs',{value_basis:operations.value_basis,immediate_response:operations.immediate_response})"><label for="op-value">价值依据</label><textarea id="op-value" v-model="operations.value_basis"/><label><input type="checkbox" v-model="operations.immediate_response"/> 需要即时响应</label><a-button html-type="submit" :loading="busy">保存价值与响应</a-button></form><form class="workspace-form" @submit.prevent="taskAct('next-action',{next_action:operations.next_action})"><label for="op-next">下一步</label><textarea id="op-next" v-model="operations.next_action"/><a-button html-type="submit" :loading="busy">保存下一步</a-button></form><form class="workspace-form" @submit.prevent="taskAct('priority-override',{priority_override:operations.priority_override})"><label for="op-priority">象限手动调整</label><select id="op-priority" v-model="operations.priority_override"><option value="">按规则计算</option><option v-for="(label,value) in data.quadrants" :key="value" :value="value">{{label}}</option></select><a-button html-type="submit" :loading="busy">保存象限</a-button></form><a-popconfirm content="删除后移入回收站，仍可恢复。" @ok="deleteTask()"><a-button status="danger" :disabled="busy">删除任务</a-button></a-popconfirm><a-button v-if="activeTask.maintenance_rule_id" @click="go('/maintenance-rules/'+activeTask.maintenance_rule_id+'/')">查看维护规则与历次任务</a-button></section>
- <TaskDrawer :goals="data.goal_names" :tags="data.tags" :idea="fromIdea" :create="creating?(fromIdea?'idea':project?'project':'tasks'):''" :context="project?.id" :task="selected" :projects="data.projects" :csrf="csrf" :loading="loading" :load-error="loadError"
+ <TaskDrawer :date="data.date" :goals="data.goal_names" :tags="data.tags" :idea="fromIdea" :create="creating?(fromIdea?'idea':project?'project':'tasks'):''" :context="project?.id" :task="selected" :projects="data.projects" :csrf="csrf" :loading="loading" :load-error="loadError"
    @close="selectedId=null;creating=false;fromIdea=undefined" @saved="saved" @refresh="refresh" @denied="deny"/>
  <RuleEditor v-if="ruleEditor" :data="data" :rule="rule" :today="data.date" :csrf="csrf" :error="error" :busy="busy" :checking="!!checking" @verify="verify" @close="ruleEditor=false" @save="fields=>act('schedule-save',fields,()=>ruleEditor=false)"/>
  <a-modal :visible="!!confirmation" title="确认维护任务完成" :ok-loading="busy" @cancel="confirmation=null" @ok="confirmation&&act(String(confirmation.payload.action),Object.fromEntries(Object.entries(confirmation.payload).filter(([k])=>k!=='action')),()=>confirmation=null)"><p>{{confirmation?.text}}</p><a-alert v-if="error" type="error">{{error}}</a-alert></a-modal>

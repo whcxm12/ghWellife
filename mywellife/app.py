@@ -69,6 +69,7 @@ def run_scheduled_jobs(task_management, now=None):
     if current_time.tzinfo is None:
         current_time = current_time.replace(tzinfo=BEIJING_TIMEZONE)
     current_time = current_time.astimezone(BEIJING_TIMEZONE)
+    task_management.settle_goals(current_time)
     task_management.resume_scheduled(current_time)
     task_management.generate_maintenance_tasks(current_time)
     task_management.generate_daily_plan(current_time)

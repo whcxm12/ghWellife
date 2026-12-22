@@ -15,7 +15,7 @@ def validate(tm,operation,value):
     if operation=='project':
         if value:tm.get_project(int(value))
     elif operation in ('goal','unlink'):
-        tm.get_goal(int(value))
+        tm.mutable_goal(int(value))
     elif operation=='planned_date':
         if value and date.fromisoformat(value).isoformat()!=value:raise ValueError()
     elif operation=='due_at':
@@ -45,7 +45,7 @@ def evaluate(tm,t,now,op,value):
         if t.get('project_id')==(int(value) if value else None):return '归属未改变','',False
         return '',tm.get_project(int(value))['title'] if value else '取消归属',True
     if op in ('goal','unlink'):
-        g=tm.get_goal(int(value))
+        g=tm.mutable_goal(int(value))
         if (t['id'] in g['task_ids'])==(op=='goal'):return '关联无需变更','',False
         return '',g['title'],False
     if op=='status':

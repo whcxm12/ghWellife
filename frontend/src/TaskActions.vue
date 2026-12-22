@@ -10,6 +10,7 @@ const following=ref(initial.next_action||''),create=ref(false),move=ref(false),c
 const onHold=computed(()=>['paused','waiting'].includes(status.value))
 const locked=computed(()=>props.task.status==='done'&&props.task.maintenance?.frequency==='completion_based')
 const id=computed(()=>({id:props.task.id,version:props.task.version}))
+const removeTarget=ref(false)
 const extra=ref<number|null>(null)
 const clock=ref('')
 const target=computed(()=>{
@@ -22,7 +23,7 @@ const target=computed(()=>{
 function submit(){
  if(status.value==='cancelled'&&!window.confirm('确认取消任务？将保留历史并退出项目进度。'))return
  const done=status.value==='done'
- emit('act','transition',{...id.value,status:status.value,confirmed:false,resume_date:onHold.value?resume.value:'',
+ emit('act','transition',{...id.value,remove_target:!!props.task.day_target&&['paused','cancelled'].includes(status.value)&&removeTarget.value,status:status.value,confirmed:false,resume_date:onHold.value?resume.value:'',
   actual:done?actual.value:'',note:done?note.value:'',following:done?following.value:'',create_next:done&&create.value,extra_minutes:done?extra.value:null})
 }
 function restore(){
@@ -45,6 +46,7 @@ function restore(){
    </div>
    <form @submit.prevent="submit">
     <label>执行状态<select id="op-status" v-model="status"><option v-for="(label,k) in statusLabel" :key="k" :value="k">{{label}}</option></select></label>
+    <label v-if="task.day_target&&['paused','cancelled'].includes(status)"><input type="checkbox" v-model="removeTarget">同步移除日目标（未选则保留）</label>
     <template v-if="onHold"><label>恢复日（可选）<input type="date" v-model="resume" :min="today"></label><small>到期提醒与项目进度保留。留空时手动恢复。</small></template>
     <template v-if="status==='done'">
      <label>实际完成时间（北京时间）<input type="datetime-local" v-model="actual"></label>

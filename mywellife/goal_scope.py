@@ -1,6 +1,7 @@
 """The execution of a scope and acceptance of its project outcomes are distinct."""
 from .project_tree import resolve, summary
 from .goal_audit import audited
+from .goal_cycle import project_result
 from .goal_work import ids
 from .goal_periods import goal_view
 
@@ -15,7 +16,7 @@ def available(tm,goal):
 class Scope:
     @audited('scope','goal')
     def set_goal_scope(self,goal_id,mode,tasks,projects,increment=0):
-        goal=self.get_goal(goal_id)
+        goal=self.mutable_goal(goal_id)
         if mode not in ('whole','selected','increment') or goal['kind']!='qualitative':
             raise ValueError('Invalid scope')
         _,_,covered,work=available(self,goal)
@@ -57,6 +58,14 @@ class Scope:
 
     def goal_projection(self,goal,today):
         period=goal_view(goal)
+        if goal.get('snapshot'):
+            snap=goal['snapshot']
+            return dict(snap['result'],snapshot=snap,latest=project_result(self,goal,today),
+                        stopped=goal.get('stopped'),carried_to=goal.get('carried_to'))
+        if goal.get('cancelled_at'):
+            return dict(period,progress='已取消',cancelled_at=goal['cancelled_at'],done=False)
+        if goal.get('indicator'):
+            return project_result(self,goal,today)
         active=period['start']<=today<=period['end']
         if goal['kind']=='qualitative' and (goal.get('project_ids') or goal.get('scope') or goal.get('task_ids')):
             if active:

@@ -117,6 +117,7 @@ class FeishuTasks:
     def dispatch(self, action, p, now):
         self.validate(action, p)
         tm = self.tm
+        tm.settle_goals(now)
         if 'version' in p:
             task = tm.get_task(p['id'])
             if bool(task.get('deleted_at')) != (action == 'restore') or p['version'] != tm.daily_plan_task_version(p['id']):

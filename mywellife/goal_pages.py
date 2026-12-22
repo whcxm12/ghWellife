@@ -1,4 +1,5 @@
 """Explicit goal and summary browser contracts; model requests remain in ai.py."""
+from .day_targets import DayConfirmation
 from datetime import datetime, date
 from urllib.parse import parse_qs, urlsplit
 import hashlib, json
@@ -34,7 +35,8 @@ class GoalPagesMixin:
                 if path.endswith('/goals'):
                     today=self.goal_now().date().isoformat()
                     result={'work_version':work_version(tm),'projects':[{k:p.get(k) for k in ('id','title','parent_project_id')} for p in tm.list_projects()],'revision':str(tm.data.get('goal_edit_revision',0)),'periods':tm.get_goal_period_context(self.goal_now()),'models':models,
-                        'goals':[{**{k:g[k] for k in GOAL_FIELDS},'project_ids':g.get('project_ids',[]),**(dict(goal_view(g),indicator=g['indicator'],**measure(g,today)) if g.get('indicator') else tm.goal_projection(g,today))} for g in tm.list_goals()],
+                        'removed_goals':[g['id'] for g in tm.data['goals'] if g.get('deleted_at')],
+                        'goals':[{**{k:g[k] for k in GOAL_FIELDS},'project_ids':g.get('project_ids',[]),**tm.goal_projection(g,today)} for g in tm.list_goals()],
                         'tasks':[{k:t.get(k) for k in ('id','title','status','project_id')} for t in tm.list_tasks()], 'draft':draft_view(tm.get_goal_draft())}
                 else:
                     query=parse_qs(urlsplit(self.path).query,max_num_fields=2)
@@ -63,6 +65,7 @@ class GoalPagesMixin:
             data=self.read_json(size_status=413,size_error='request_size',content_error='请求必须使用 JSON。',invalid_error='保存失败，请检查周期、必填内容、数值及字数（总结最多 200 字）。')
             if data is None:return True
             if not self.require_api_csrf(data):return True
+            choices=data.pop('day_decisions',None)
             fields={
                 'goals/create':('period_type','period','title','completion_criterion','kind','target_value','monthly_goal_id'),
                 'goals/progress':('id','actual_value','achieved'),'goals/link':('id','task_id'),
@@ -79,6 +82,7 @@ class GoalPagesMixin:
                 elif not isinstance(value,str) or len(value)>10000:raise ValueError()
                 if isinstance(value,str):value.encode('utf-8')
             if 'date' in data and date.fromisoformat(data['date']).isoformat()!=data['date']:raise ValueError()
+            tm.settle_goals(self.goal_now())
             if action=='goals/draft':
                 # Existing service constructs the minimal model payload and validates proposals.
                 generate_goal_draft(tm,data['period_type'],data['period'],data['guidance'],data['include_notes'],data['notes'],data['include_attachments'],data['attachment_text'],data['model_id'])
@@ -90,7 +94,12 @@ class GoalPagesMixin:
             with tm.lock:
                 if action=='goals/create':result={'goal_id':tm.create_goal(**{k:data[k] for k in fields})['id']}
                 elif action=='goals/progress':tm.save_goal_progress(data['id'],data['actual_value'],data['achieved'],self.goal_now().isoformat());result={'saved':True}
-                elif action=='goals/link':tm.add_task_to_goal(data['id'],data['task_id']);result={'saved':True}
+                elif action=='goals/link':
+                    with tm.business_transaction():
+                        before=tm.day_targets(self.goal_now().date().isoformat())
+                        tm.add_task_to_goal(data['id'],data['task_id'])
+                        tm.sync_day_targets(before,self.goal_now(),choices)
+                        result={'saved':True}
                 elif action in ('goals/confirm','goals/cancel'):
                     draft=draft_view(tm.get_goal_draft())
                     if not draft or draft['status']!='draft' or data['version']!=draft['version']:
@@ -107,6 +116,7 @@ class GoalPagesMixin:
                 elif action=='summary/save':tm.save_summary(data['date'],data['content']);result={'saved':True}
                 else:tm.save_daily_summary_generation_time(data['generation_time']);result={'saved':True}
             self.send_json(result)
+        except DayConfirmation as exc:self.send_json({'error':'day_confirmation','items':exc.items},409)
         except AIModelError:self.send_json({'error':'模型暂不可用或返回内容无效，输入已保留，请重试或手工填写。'},502)
         except KeyError:self.send_json({'error':'目标、任务或模型不存在，请刷新。'},404)
         except (ValueError,TypeError,UnicodeError,OverflowError,RecursionError):self.send_json({'error':'保存失败，请检查周期、必填内容、数值及字数（总结最多 200 字）。'},400)

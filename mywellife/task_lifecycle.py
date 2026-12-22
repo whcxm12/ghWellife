@@ -17,6 +17,7 @@ class TaskLifecycle:
     @journal('task_transition')
     def transition(self, task_id, status, now, *, confirmed=False, resume_date='', actual='',
                    note='', following='', create_next=False, extra_minutes=None):
+        self.settle_goals(local(now))
         task=self.get_task(task_id)
         if task.get('deleted_at') or (task['status']=='cancelled' and not confirmed):
             raise ValueError('Confirm recovery')

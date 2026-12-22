@@ -55,6 +55,12 @@ watch([()=>props.task,stale],()=>{
 },{immediate:true})
 const discard=ref(false),stay=ref(false),closing=ref(false)
 const {send,verifying:checking}=useReceipt()
+const target=ref(false),join=ref(false),dayChoice=ref('join')
+function resetDay(){target.value=false;join.value=false;dayChoice.value='join'}
+function decision(){
+ if(!target.value&&!join.value)return {}
+ return {day_operation:target.value?'target':'join',day_choice:dayChoice.value}
+}
 function blank(project_id:number|null=null){
  return {goal_ids:[] as number[],estimate_minutes:null as number|null,tag_ids:[] as number[],title:props.idea?.text.slice(0,500)||'',description:(props.idea?.text.length||0)>500?props.idea!.text:'',project_id,planned_date:props.create==='today'?props.date||'':'',due_at:'',
   weight:1,value_basis:'',immediate_response:false,next_action:''}
@@ -69,6 +75,7 @@ function contextFields(){
 }
 const form=ref(blank()),initial=ref('')
 function begin(project:number|null=null){
+ resetDay()
  counted.value=false;linkWeight.value=''
  form.value=blank(project);initial.value=JSON.stringify(form.value)
  editing.value=true;error.value='';discard.value=false
@@ -112,7 +119,7 @@ async function createNew(more:boolean){
  if(!checking.value)stay.value=more
  busy.value=true;error.value='';saved.value=''
  try{
-  await send({...form.value,...contextFields(),action:'task-create',entry:props.create,csrf_token:props.csrf})
+  await send({...form.value,...contextFields(),...decision(),action:'task-create',entry:props.create,csrf_token:props.csrf})
   if(stay.value){begin(form.value.project_id);saved.value='上一项已保存'}
   else{editing.value=false;emit('close')}
   emit('saved','已保存')
@@ -170,6 +177,7 @@ async function verify(){
  }finally{busy.value=false}
 }
 function edit(){
+ resetDay()
  const task=props.task
  if(!task||busy.value||stale.value)return
  resetReview();original.value=task;form.value=editFields(task);initial.value=JSON.stringify(form.value)
@@ -186,7 +194,7 @@ async function write(event?:AuditEvent){
  busy.value=true;error.value='';saved.value=''
  try{
   if(event)await request(basePath,'tasks/undo',{event_id:event.id,csrf_token:props.csrf})
-  else await request(basePath,'tasks/edit',{id:task.id,version:original.value?.version,...form.value,csrf_token:props.csrf})
+  else await request(basePath,'tasks/edit',{id:task.id,version:original.value?.version,...form.value,...decision(),csrf_token:props.csrf})
   const message=event?'已退回':'已保存'
   if(props.task?.id===task.id){editing.value=false;saved.value=message}
   emit('saved',message)
@@ -253,6 +261,16 @@ async function write(event?:AuditEvent){
    <p v-if="create==='draft'">此任务将随当前目标一起提交，取消组合不会保留草稿。</p>
    <label for="edit-project">所属项目</label><select id="edit-project" v-model="form.project_id" :disabled="busy"><option :value="null">未关联项目</option><option v-for="project in projects" :value="project.id" :key="project.id">{{project.title}}{{project.status==='completed'?'（已完成）':''}}</option></select>
    <label for="edit-planned">计划执行日</label><input id="edit-planned" type="date" v-model="form.planned_date" :disabled="busy"/>
+   <fieldset v-if="create!=='draft'&&task?.status!=='done'" class="goal-links">
+    <legend>今日安排</legend>
+    <label v-if="!task?.day_target"><input type="checkbox" v-model="target" @change="dayChoice='join'">设为日目标</label>
+    <label v-if="!task?.in_plan"><input type="checkbox" v-model="join" @change="dayChoice='join'">加入今日计划</label>
+    <template v-if="target||join">
+     <p v-if="task?.removed_today">今日已移出</p>
+     <p v-if="task&&['waiting','paused','cancelled'].includes(task.status)">加入时恢复为待办，保存即确认。</p>
+     <label>加入方式<select v-model="dayChoice"><option value="join">{{target?'加入并设为日目标':'加入今日计划'}}，未来计划日改为今天</option><option value="keep">提前执行，保留原日期</option><option v-if="target&&!join&&task?.removed_today" value="only">仅设目标</option></select></label>
+    </template>
+   </fieldset>
    <label for="edit-due">到期时间（北京时间）</label><input id="edit-due" type="datetime-local" v-model="form.due_at" :disabled="busy"/>
    <p v-if="form.planned_date&&form.due_at&&form.planned_date>form.due_at.slice(0,10)" role="alert">计划执行日晚于到期日，请核对安排</p>
    <fieldset v-if="Object.keys(goals).length" class="goal-links"><legend>任务关联目标</legend>

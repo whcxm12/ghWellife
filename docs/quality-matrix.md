@@ -58,6 +58,10 @@
 |AC-52|P04.1 P04.2|R3 R7|TM16|双向转换预览、阻塞项、来源及历史保留|task_recovery.convert test_task_recovery.test_conversion_and_history|
 |AC-53|P05|R3 R7|TM19|整体和指定范围、任务完成联动、子项目确认与重新打开|task_recovery.outcome test_task_recovery.test_scope_and_outcome test_task_recovery.test_restore_preview_and_weighted_subset|
 |AC-54|P04.4|R3 R7|TM26|模板继承、时间边界、预览与个人字段保护、结项阻塞隔离|task_recovery.template test_task_recovery.test_template_inheritance_and_sync test_task_recovery.test_closed_template_does_not_block_other_rules|
+|AC-55|P05|R3 R7|TM21|目标编辑、历史冻结、回收与结转复用|task_cycle.carry test_task_cycle.test_settle_and_carry test_task_cycle.test_crossing_boundary test_task_cycle.test_carry_subset_or_stop_and_batch|
+|AC-56|P04.4|R3 R7|TM27|暂停、到期恢复、联动保护与规则回收|task_cycle.pause test_task_cycle.test_pause_and_recover test_task_cycle.test_auto_resume_retains_choice|
+|AC-57|P04.1|R3 R7|TM29|保留查询、重要范围、紧急边界与手动象限|task_cycle.quadrants test_task_cycle.test_priority_ranges|
+|AC-58|P04.1|R3 R7|TM30|日目标与手动移出、恢复及未来计划日选择|task_cycle.day test_task_cycle.test_day_decisions|
 
 ## 使用边界
 

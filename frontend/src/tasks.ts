@@ -2,6 +2,7 @@ export interface Tag {revision:number;id:number;name:string;color:string;order:n
 export interface Task {converted_project?:number;prior_completion?:string;
  estimate_minutes:number|null;total_minutes:number|null;today_minutes:number|null;effort:{day:string;minutes:number;note:string}[];
  completion_note:string;resume_date:string;postponements:{old_plan:string;old_due:string;planned_date:string;due_at:string}[];
+ day_target?:boolean;in_plan?:boolean;removed_today?:boolean;today?:string
  tag_ids:number[];goal_ids:number[];linked_projects:number[];created_at:string;completed_at:string;weight:number;entry:string;
  context_project_id?:number;source_idea_id?:number;maintenance_rule_id?:number;can_undo:boolean;can_add?:boolean;id:number;title:string;description:string;status:string;project_id:number|null;planned_date:string;due_at:string;version:string;
  value_basis:string;next_action:string;immediate_response:boolean;priority_override:string;priority:Record<string,unknown>;

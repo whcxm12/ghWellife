@@ -1,4 +1,6 @@
 """Explicit browser projections: never serialize internal application configuration."""
+from .goal_cycle import editable
+from .day_targets import DayConfirmation
 from datetime import datetime, date, timedelta
 from urllib.parse import parse_qs, urlsplit
 from .task_management import StaleTaskError
@@ -16,7 +18,12 @@ class TaskAPIHandlerMixin:
         result = {key: task.get(key, '') for key in (
             'id', 'title', 'status', 'source_idea_id', 'created_at', 'planned_date',
             'converted_project','prior_completion','due_at', 'completed_at', 'value_basis', 'next_action', 'priority_override')}
-        result['goal_ids'] = [goal['id'] for goal in tm.list_goals() if task['id'] in goal['task_ids']]
+        day=now.date().isoformat()
+        plan=tm.data['daily_plans'].get(day,{})
+        result.update(day_target=task['id'] in tm.day_targets(day),
+                      removed_today=task['id'] in plan.get('manually_removed_task_ids',[]),
+                      in_plan=task['id'] in plan.get('task_ids',[]),today=day)
+        result['goal_ids'] = tm.linked_goals('task_ids',task['id'])
         result['postponements']=[{k:entry.get(k,'') for k in ('at','old_plan','old_due','planned_date','due_at')}
                                  for entry in task.get('postponements',[])]
         result['completion_note']=task.get('completion_note','')
@@ -99,7 +106,7 @@ class TaskAPIHandlerMixin:
                     'date': now.date().isoformat(),
                     'plan_date': plan_date,
                     'settings': tm.get_daily_plan_settings(),
-                    'goal_names':{g['id']:g['title'] for g in tm.list_goals()},
+                    'goal_names':{g['id']:g['title'] for g in tm.list_goals() if editable(g)},
                     'tasks': projections,'tags':tm.list_tags(),
                     'summary': {'completed_count': completed_count, 'task_count': len(selected),
                         'big_rock_count': sum(task['id'] in plan['big_rock_task_ids'] for task in selected),
@@ -133,10 +140,12 @@ class TaskAPIHandlerMixin:
             if data is None:
                 return True
             reopen=data.pop('reopen_version','')
+            choices=data.pop('day_decisions',None)
             csrf = data.get('csrf_token')
             if not isinstance(csrf, str) or not self.has_valid_csrf({'csrf_token': csrf}):
                 self.task_json({'error': 'csrf'}, 403)
                 return True
+            self.task_management.settle_goals((self.now or datetime.now(BEIJING)).astimezone(BEIJING))
             if undo:
                 if set(data) != {'event_id', 'csrf_token'} or not isinstance(data['event_id'], str):
                     raise ValueError('Invalid undo fields')
@@ -169,15 +178,24 @@ class TaskAPIHandlerMixin:
                         raise StaleTaskError(str(error)) from error
                     self.task_json({'saved':True})
                     return True
+            choice=data.pop('day_choice',None)
+            operation=data.pop('day_operation',None)
+            if choice is not None and (not isinstance(choice,str) or operation not in ('target','join')):
+                raise ValueError()
             required = {'id','version','title','description','project_id','planned_date','due_at'}
             required.update(set(data) & {'weight','immediate_response','value_basis','next_action','tag_ids','estimate_minutes','goal_ids'})
             if set(data) != required | {'csrf_token'} or type(data['id']) is not int or data['id'] <= 0:
                 raise ValueError('Invalid fields')
             tm = self.task_management
-            with tm.lock, audit_context(platform='web'), approval(reopen,self.now or datetime.now(BEIJING)):
+            now=(self.now or datetime.now(BEIJING)).astimezone(BEIJING)
+            with tm.lock, audit_context(platform='web'), approval(reopen,now), tm.business_transaction():
+                before=tm.day_targets(now.date().isoformat())
                 task = tm.edit_task(**{('task_id' if key == 'id' else key): data[key] for key in required})
-                result = self.task_projection(task, (self.now or datetime.now(BEIJING)).astimezone(BEIJING))
+                if choice is not None:tm.day_action(task['id'],now,operation,choice)
+                else:tm.sync_day_targets(before,now,choices)
+                result = self.task_projection(task,now)
             self.task_json({'task': result})
+        except DayConfirmation as exc:self.task_json({'error':'day_confirmation','items':exc.items},409)
         except ReopenRequired as exc:
             self.task_json(exc.response(),409)
         except StaleTaskError:

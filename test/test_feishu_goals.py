@@ -126,7 +126,10 @@ class GoalWebTests(unittest.TestCase):
         from mywellife.app import Account, create_server
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'state.json'
-            server = create_server(port=0, base_path='/fixture/', account=Account('demo', 'fictional-test-password'), data_file=path)
+            from datetime import datetime
+            # Exercise edits and undo while the selected week is still active.
+            current = datetime.fromisoformat('2026-12-12T10:00:00+08:00')
+            server = create_server(port=0, base_path='/fixture/', account=Account('demo', 'fictional-test-password'), data_file=path, now=current)
             thread = threading.Thread(target=server.serve_forever, daemon=True);thread.start()
             client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             def request(route, data=None):

@@ -17,7 +17,7 @@ def ids(value):
 
 class GoalWork:
     def linked_goals(self,collection,ident):
-        return [g['id'] for g in self.list_goals() if ident in g.get(collection,[])]
+        return [g['id'] for g in self.list_goals() if ident in g.get(collection,[]) and not (g.get('snapshot') or g.get('cancelled_at'))]
 
     def set_memberships(self,collection,ident,goals):
         desired=set(ids(goals))
@@ -30,7 +30,7 @@ class GoalWork:
         keys={'tasks','projects','moves','new_tasks','new_projects','title'}
         if not isinstance(draft,dict) or set(draft)!=keys or not isinstance(draft['title'],str):
             raise ValueError('Invalid composition')
-        goal=self.get_goal(goal_id)
+        goal=self.mutable_goal(goal_id)
         tasks,projects=ids(draft['tasks']),ids(draft['projects'])
         moves=draft['moves']
         if not isinstance(moves,list) or any(type(v)is not str for v in moves):

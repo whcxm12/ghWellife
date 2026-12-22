@@ -2,6 +2,7 @@
 import {statusLabel} from './tasks'
 import GoalWork from './GoalWork.vue'
 import {emptyWork,workCount} from './goals'
+import GoalCycle from './GoalCycle.vue'
 import GoalScope from './GoalScope.vue'
 import GoalList from './GoalList.vue'
 import {kinds,period,preference,parents,remember} from './period'
@@ -111,7 +112,8 @@ async function loadWorkspace(){
 onMounted(loadWorkspace)
 </script>
 <template>
- <FrontendResult v-if="missing" :status="404"/>
+ <section v-if="missing&&data?.removed_goals.includes(Number(route.path.split('/')[2]))" class="panel"><h1>该目标已删除</h1><router-link to="/tasks/recycle/">前往回收站恢复目标</router-link></section>
+ <FrontendResult v-else-if="missing" :status="404"/>
  <template v-else><div class="page-heading"><div><h1>目标管理</h1><p class="muted">按北京时间跟踪日、周、月、季、年目标</p></div><a-space wrap>
   <a-button v-if="route.path!=='/goals/'" @click="router.push('/goals/')">目标总览</a-button>
   <a-button type="primary" :disabled="!data||busy||loading||verifying" @click="error='';resetCreate();creating=true">登记目标</a-button>
@@ -125,6 +127,8 @@ onMounted(loadWorkspace)
   <p v-if="selected.indicator.baseline">起点 {{selected.indicator.baseline}} · {{selected.indicator.registered?'从 '+selected.indicator.registered+' 登记日起算':selected.indicator.from_goal?'沿用上期目标 #'+selected.indicator.from_goal:'手动补录'}}</p>
   <progress v-if="selected.percent!=null" max="100" :value="Math.max(0,Math.min(100,selected.percent))" :aria-label="selected.indicator.direction==='limit'?'使用率':'完成度'"/>
  </template>
+ <GoalCycle :goal="selected" :key="selected.id+'-'+data.work_version" :data="data" :busy="busy" :checking="verifying" @save="run"/>
+ <template v-if="!selected.snapshot&&!selected.cancelled_at">
  <GoalScope v-if="selected.execution" :key="selected.id" :goal="selected" :data="data" :csrf="csrf" :busy="busy" :checking="verifying" @save="payload=>run('goal-scope',payload,'本期范围已保存')" @refresh="loadWorkspace"/>
  <form v-else @submit.prevent="selected.indicator?run('goal-actual',{id:selected.id,actual_value:String(actual),revision:data.revision},'进度已保存'):run('goals/progress',{id:selected.id,actual_value:String(actual),achieved},'进度已保存')"><h3>登记进度</h3><template v-if="selected.kind==='quantitative'"><label for="goal-actual">实际值</label><a-input :disabled="busy||verifying" v-model="actual" :input-attrs="{id:'goal-actual',inputmode:'decimal',required:true}"/></template><a-checkbox v-else v-model="achieved">确认已达成</a-checkbox><a-button html-type="submit" type="primary" :loading="busy" :disabled="verifying&&pendingAction!=='goal-actual'">{{verifying&&pendingAction==='goal-actual'?'核实保存结果':'保存进度'}}</a-button></form>
  <form @submit.prevent="run('goal-parent',{id:selected.id,parent_goal_id:parentId,revision:data.revision},'上级目标已保存')">
@@ -139,7 +143,7 @@ onMounted(loadWorkspace)
   <template v-if="task"><router-link :to="'/tasks/'+id+'/'">{{task.title}}</router-link><span>{{status(task.status)}}</span></template>
   <span v-else>任务 #{{id}} · 已删除或无法读取</span>
  </li></ul><p v-if="!selected.task_ids.length" class="muted">暂无关联任务</p>
- <form @submit.prevent="taskId && run('goals/link',{id:selected.id,task_id:taskId},'任务已关联')"><label for="goal-task">选择任务</label><a-select id="goal-task" aria-label="选择任务" v-model="taskId" :options="data.tasks.map(t=>({value:t.id,label:t.title+' · '+status(t.status)}))"/><a-button html-type="submit" :disabled="!taskId" :loading="busy">关联任务</a-button></form></section>
+ <form @submit.prevent="taskId && run('goals/link',{id:selected.id,task_id:taskId},'任务已关联')"><label for="goal-task">选择任务</label><a-select id="goal-task" aria-label="选择任务" v-model="taskId" :options="data.tasks.map(t=>({value:t.id,label:t.title+' · '+status(t.status)}))"/><a-button html-type="submit" :disabled="!taskId" :loading="busy">关联任务</a-button></form></template></section>
  <a-drawer :visible="creating" width="min(560px,100vw)" @open="titleInput?.focus()" :mask-closable="false" :esc-to-close="!busy&&!verifying" :closable="!busy&&!verifying" :footer="false" title="登记目标" @cancel="closeCreate">
  <a-alert v-if="error" type="error" role="alert">{{error}}</a-alert><p class="muted">北京时间本周从 {{data.periods.week_start}} 开始</p><form class="task-edit" @submit.prevent="create"><fieldset class="task-edit" :disabled="busy||verifying" :inert="busy||verifying">
  <label for="goal-type">周期类型</label><a-select id="goal-type" aria-label="周期类型" v-model="form.period_type" @change="periodChanged" :options="Object.entries(kinds).map(([value,label])=>({value,label:label+'目标'}))"/>

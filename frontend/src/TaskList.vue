@@ -5,6 +5,7 @@ import {sources,statusLabel} from './tasks'
 import {computed,onUnmounted,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import BulkActions from './BulkActions.vue'
+import Quadrants from './Quadrants.vue'
 import TaskColumns from './TaskColumns.vue'
 import {type Task} from './tasks'
 import type {Workspace} from './tasks-workspace'
@@ -41,7 +42,7 @@ function terms(){
 }
 function sync(){
  if(f.value.range)f.value.start=f.value.end=''
- void router.replace({query:terms()})
+ void router.replace({query:{...terms(),view:route.query.view}})
 }
 let timer:number
 watch(()=>props.data.server_time,now=>{
@@ -134,14 +135,21 @@ function detail(task:Task){
  </section>
  <section class="surface list-panel" aria-label="任务结果">
   <div class="panel-heading"><h2>查询结果 · {{results.length}} 项</h2><label>排序 <select v-model="f.sort" @change="sync"><option value="">到期优先</option><option value="name">名称</option><option value="newest">最新建立</option></select></label></div>
+  <div class="quick">
+   <a-button :aria-pressed="route.query.view!=='quadrants'" @click="router.replace({query:{...route.query,view:undefined}})">列表视图</a-button>
+   <a-button :aria-pressed="route.query.view==='quadrants'" @click="router.replace({query:{...route.query,view:'quadrants'}})">四象限</a-button>
+  </div>
+  <Quadrants :busy="busy" v-if="route.query.view==='quadrants'" :data="data" :rows="results" @toggle="emit('toggle',$event)" @open="emit('open',$event)" @save="(a,f,done)=>emit('save',a,f,done)"/>
+  <template v-else>
   <BulkActions v-model="picked" :data="data" :rows="rows" :csrf="csrf" @save="(a,f,done)=>emit('save',a,f,done)"/>
   <TaskColumns v-model:picked="picked" :data="data" :rows="rows" @toggle="emit('toggle',$event)" @open="emit('open',$event)" @detail="detail"/>
+  </template>
   <div v-if="!rows.length" class="empty-state">
    <p>{{data.tasks.length?'没有符合条件的记录':'暂无记录'}}</p>
    <a-button v-if="data.tasks.length" @click="reset">清除条件</a-button>
    <router-link v-else to="/ideas/">从想法建立任务</router-link>
   </div>
-  <div v-if="pages>1" class="quick">
+  <div v-if="pages>1&&route.query.view!=='quadrants'" class="quick">
    <a-button :disabled="page<=1" @click="move(page-1)">上一页</a-button>
    <span role="status">第 {{page}} / {{pages}} 页</span>
    <a-button :disabled="page>=pages" @click="move(page+1)">下一页</a-button>

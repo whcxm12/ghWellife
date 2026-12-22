@@ -19,6 +19,26 @@ async function transport(base:string,path:string,options:RequestInit={},binary=f
  const result=await response.json().catch(() => null)
  if(response.ok && result === null) throw new RequestError(503, '工作台暂不可用，请重试。')
  if(response.ok && (path==='login'||path==='logout')) sessionGeneration+=1
+ if(response.status===409&&result?.error==='day_confirmation'&&options.method==='POST'&&typeof options.body==='string'){
+  const payload=JSON.parse(options.body)
+  if(payload.day_decisions||generation!==sessionGeneration||origin!==window.location.pathname)
+   throw new RequestError(409,'今日安排发生变化，请重新核对。')
+  const decisions:Record<string,string>={}
+  for(const row of result.items){
+   const name='「'+row.title+'」'
+   if(row.removed&&!window.confirm(name+'今天已移出。加入并设为日目标？取消可另选仅设目标。')){
+    if(!window.confirm(name+'仅设目标，保留今日已移出？'))throw new RequestError(400,'已取消，未保存。')
+    decisions[row.key]='only'
+    continue
+   }
+   if(row.blocked&&!window.confirm(name+'恢复为待办并加入今日计划？'))throw new RequestError(400,'已取消，未恢复任务。')
+   if(row.future&&!window.confirm(name+'计划日在未来，改为今天？取消可另选提前执行。')){
+    if(!window.confirm(name+'提前执行，保留原日期？'))throw new RequestError(400,'已取消，未保存。')
+    decisions[row.key]='keep'
+   }else decisions[row.key]='join'
+  }
+  return transport(base,path,{...options,body:JSON.stringify({...payload,day_decisions:decisions})})
+ }
  if(response.status===409&&result?.error==='reopen_required'&&options.method==='POST'&&typeof options.body==='string'){
   const payload=JSON.parse(options.body)
   if(payload.reopen_version||generation!==sessionGeneration||origin!==window.location.pathname)
