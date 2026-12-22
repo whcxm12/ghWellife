@@ -2,12 +2,12 @@
 <p class="form-error" role="alert">{{summary_error}}</p>
 <section class="card bg-white p-3 mb-3" aria-labelledby="summary-content-title">
   <h2 id="summary-content-title">{{date}} 的每日总结</h2>
-  <p id="summary-limit">最多 200 字，可在当天或之后继续补写。</p>
+  <p id="summary-limit">最多 2000 字，可在当天或之后继续补写。</p>
   <form action="{{base_path}}summaries/{{date}}/" method="post">
     <input class="form-control" type="hidden" name="csrf_token" value="{{csrf_token}}">
     <div class="field">
       <label for="summary-content">总结内容</label>
-      <textarea class="form-control" id="summary-content" name="content" rows="8" maxlength="200" aria-describedby="summary-limit">{{summary_content}}</textarea>
+      <textarea class="form-control" id="summary-content" name="content" rows="8" aria-describedby="summary-limit">{{summary_content}}</textarea>
     </div>
     <button class="btn btn-primary" type="submit">保存总结</button>
   </form>

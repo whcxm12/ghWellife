@@ -32,6 +32,11 @@ export const router = createRouter({
   routes:[{path:'/:pathMatch(.*)*',component:{render:()=>null}}],
   scrollBehavior(to, from, saved) {
     stopRestoring?.()
+    const task=from.path.match(/^\/tasks\/(\d+)\/$/)
+    if(task&&to.path==='/tasks/'&&from.query.from==='tasks'){
+      const trigger=from.query.via==='row'?'.task-action':'.task-name'
+      document.querySelector<HTMLElement>(`[data-task-id="${task[1]}"] ${trigger}`)?.focus({preventScroll:true})
+    }
     if (!saved) return to.path !== from.path ? {top:0} : undefined
     if (!to.path.startsWith('/stock/') || document.documentElement.scrollHeight >= saved.top + innerHeight) return saved
     return new Promise(resolve => {

@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / 'docs/quality-matrix.md'
 BROWSER = ROOT / 'test/browser'
 SUITES = ('workbench', 'authentication', 'recovery', 'permissions', 'network_failures',
-          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch', 'task_extensions', 'task_workflows', 'task_planning', 'task_recovery', 'task_cycle', 'task_history', 'task_ledger', 'task_assistance', 'task_preferences')
+          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch', 'task_extensions', 'task_workflows', 'task_planning', 'task_recovery', 'task_cycle', 'task_history', 'task_ledger', 'task_assistance', 'task_preferences', 'task_outcomes')
 VARIANTS = {
     'task_assistance.bridge': ['1440', '768', '390', '320'],
     'task_assistance.overview': ['1440', '768', '390', '320'],
@@ -30,6 +30,7 @@ VARIANTS = {
     'task_assistance.proposal': ['1440', '768', '390', '320'],
     'task_preferences.settings': ['1440', '768', '390', '320'],
     'task_preferences.advice': ['1440', '768', '390', '320'],
+    'task_outcomes.web_readback': ['1440', '768', '390', '320'],
     'task_ledger.totals': ['1440', '768', '390', '320'],
     'task_ledger.changes': ['1440', '768', '390', '320'],
     'task_history.history': ['1440', '768', '390', '320'],

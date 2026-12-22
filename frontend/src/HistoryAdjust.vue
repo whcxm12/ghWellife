@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useRoute} from 'vue-router'
 import {computed,ref,watch} from 'vue'
 import {request} from './api'
 import {basePath} from './main'
@@ -8,6 +9,11 @@ const props=defineProps<{task:Task;csrf:string;today:string;records:Correction[]
 const emit=defineEmits<{save:[action:string,fields:Record<string,unknown>,after:()=>void]}>()
 const day=ref(''),reason=ref(''),ids=ref<number[]>([]),plan=ref(false),error=ref(''),loading=ref(false)
 const preview=ref<{plan?:Delta;goals:Correction['goals'];version:string}>()
+const route=useRoute()
+const requested=computed(()=>String(route.query.correction||''))
+watch(requested,value=>{
+ if(/^\d{4}-\d{2}-\d{2}$/.test(value)&&value<props.today)day.value=value
+},{immediate:true})
 const previous=computed(()=>props.records.filter(c=>c.id===props.task.id))
 watch(day,()=>{preview.value=undefined;error.value=''})
 function diff(d:Delta){
@@ -30,7 +36,7 @@ function submit(){
 }
 </script>
 <template>
- <details class="correction">
+ <details class="correction" :open="!!requested&&requested===day">
   <summary>更正历史记录</summary>
   <p>补录后可将实际完成与分日用时更新到已结算记录。未保存快照的旧记录不推算。</p>
   <label>更正日期<input v-model="day" type="date" :disabled="loading"></label>

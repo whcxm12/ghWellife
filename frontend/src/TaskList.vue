@@ -84,7 +84,7 @@ const page=computed(()=>Math.min(pages.value,Math.max(1,Math.floor(Number(route.
 const rows=computed(()=>results.value.slice((page.value-1)*props.data.settings.areas.list.size,page.value*props.data.settings.areas.list.size))
 function move(next:number){void router.replace({query:{...route.query,page:next===1?undefined:next}})}
 function detail(task:Task){
- void router.push({path:'/tasks/'+task.id+'/',query:{...route.query,from:'tasks'}})
+ void router.push({path:'/tasks/'+task.id+'/',query:{...route.query,from:'tasks',via:'row'}})
 }
 </script>
 

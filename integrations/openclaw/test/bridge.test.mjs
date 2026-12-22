@@ -168,6 +168,19 @@ test('cloned exchange cannot cross SDK agent or session or accept extra binding 
   assert.equal(f.calls.length,1);
 });
 
+test('bound task and outcome commands reach the isolated service',async t=>{
+  const actions=['task-create','task-edit','project-create','project-edit','idea-edit','postpone',
+    'rule-hold','rule-resume','web.query','goals.history.query','summary.confirm'];
+  for(const action of actions){
+    const f=await fixture(t,async tool=>{
+      await tool.execute('task',{operation:'command',action,payload:{id:1}});
+    });
+    await f.handler(f.event,f.hook);
+    assert.equal(f.calls.length,1);
+    assert.equal(f.calls[0].body.action,action);
+  }
+});
+
 test('trusted ingress closes exact identity over distinct stable business subrequests',async t=>{
   const f=await fixture(t,async(tool)=>{
     const a={operation:'command',action:'workspace.query',payload:{}};

@@ -100,7 +100,11 @@ const list=computed(()=>{
 })
 function backToList(){
  const {from,...query}=route.query
- void router.push({path:parentPath.value,query:from==='tasks'?query:{}})
+ if(from==='tasks')delete query.via
+ const target={path:parentPath.value,query:from==='tasks'?query:{}}
+ if(from==='tasks'&&parentPath.value==='/tasks/'&&history.state?.back===router.resolve(target).fullPath){
+  router.back()
+ }else void router.push(target)
 }
 function deny(message:string){
  data.value=null;selectedId.value=null;confirmation.value=null;ruleEditor.value=false

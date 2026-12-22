@@ -40,6 +40,11 @@ def settle_plans(tm,today):
             tm.data['audit_events'].append(make_event('tasks','daily_plan',day,'settle',['task_snapshots']))
 
 
+def correction_members(snapshot):
+    selected=snapshot['result'].get('included')
+    return {t['id'] for t in snapshot['tasks']} if selected is None else set(selected)
+
+
 def revised(tm,g,task,day):
     snap=deepcopy(g['snapshot'])
     result=snap['result']
@@ -73,7 +78,7 @@ class HistoryAdjust:
         for g in self.list_goals():
             snap=g.get('snapshot')
             if (snap and affected(snap['result']['start'],snap['result']['end'])
-                    and any(t['id']==ident for t in snap['tasks'])):
+                    and ident in correction_members(snap)):
                 labels.append(g['period']+' · '+g['title'])
         return labels
 
@@ -86,7 +91,7 @@ class HistoryAdjust:
         for g in self.list_goals():
             snap=g.get('snapshot')
             if not snap or not snap['result']['start']<=day<=snap['result']['end']:continue
-            if not any(t['id']==ident for t in snap['tasks']):continue
+            if ident not in correction_members(snap):continue
             update=revised(self,g,task,day)
             affected.append(dict(id=g['id'],title=g['title'],period=g['period'],
                     before=detail(snap,ident,day),after=detail(update,ident,day)))

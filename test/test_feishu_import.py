@@ -26,7 +26,9 @@ class ImportHTTPTests(unittest.TestCase):
         return workbook(sheets)
 
     def test_upload_repair_frozen_confirmation_and_provenance(self):
-        status, upload=self.upload(self.sample())
+        # Reserializing the workbook can change ZIP timestamps and thus file identity.
+        original=self.sample()
+        status, upload=self.upload(original)
         self.assertEqual(status,200,upload)
         self.assertEqual(len(upload['preview']['headers']),6)
         self.assertTrue(upload['preview']['rows'][0]['error'])
@@ -39,7 +41,7 @@ class ImportHTTPTests(unittest.TestCase):
         status,saved=self.command(confirm=preview['preview_id'])
         self.assertEqual(status,200,saved)
         self.assertEqual(self.ledger.snapshot()['cash'],'3998.00')
-        self.assertEqual(self.upload(self.sample(),message='fictional-repeat')[0],400)
+        self.assertEqual(self.upload(original,message='fictional-repeat')[0],400)
         events=[e for e in self.ledger.snapshot()['audit'] if e['operation']=='import']
         self.assertEqual({e['source_reference'] for e in events},{'fictional-upload'})
         self.assertTrue(all(e['platform']=='feishu' and e['after']['import_source']['row']==2 for e in events))

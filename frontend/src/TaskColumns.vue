@@ -48,7 +48,7 @@ const records=computed(()=>props.rows.map(t=>({t,values:cells(t),tags:props.data
  </details>
  <div v-if="rows.length" class="scroll" tabindex="0" aria-label="任务明细">
   <table><thead><tr><th>完成</th><th>名称</th><th v-for="k in visible" :key="k">{{labels[k]}}</th><th>操作</th></tr></thead>
-   <tbody><tr v-for="{t,values,tags} in records" :key="t.id" class="workspace-item">
+   <tbody><tr v-for="{t,values,tags} in records" :key="t.id" :data-task-id="t.id" class="workspace-item">
     <td><input type="checkbox" :disabled="t.status==='cancelled'||(t.status==='done'&&t.maintenance?.frequency==='completion_based')" :checked="t.status==='done'" :aria-label="'完成：'+t.title" @click.prevent="$emit('toggle',t)"></td>
     <td><label class="pick"><input type="checkbox" :aria-label="'批选：'+t.title" v-model="picked" :value="t.id">批选</label><button class="task-name" @click="$emit('open',t)">{{t.title}}</button>
      <small v-if="t.schedule_conflict" class="danger-text">排期冲突</small></td>
@@ -59,7 +59,7 @@ const records=computed(()=>props.rows.map(t=>({t,values:cells(t),tags:props.data
      </template>
      <template v-else>{{values[k]===''||values[k]==null?'—':values[k]}}</template>
     </td>
-    <td><a-button @click="$emit('detail',t)">任务操作</a-button></td>
+    <td><a-button class="task-action" @click="$emit('detail',t)">任务操作</a-button></td>
    </tr></tbody>
   </table>
  </div>
