@@ -5,7 +5,7 @@ from contextlib import nullcontext
 from contextvars import ContextVar
 from .audit import audit_context, make_event
 
-COLLECTIONS = {'ideas': 'idea', 'tasks': 'task', 'projects': 'project',
+COLLECTIONS = {'task_tags': 'task_tag', 'ideas': 'idea', 'tasks': 'task', 'projects': 'project',
                'maintenance_rules': 'maintenance_rule', 'daily_plans': 'daily_plan'}
 SETTINGS = ('urgency_threshold_hours', 'daily_plan_limit', 'big_rock_limit', 'daily_plan_generation_time')
 _trigger = ContextVar('task_automatic_trigger', default=None)

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import {computed,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
-import {statusLabel,type Task} from './tasks'
+import TaskColumns from './TaskColumns.vue'
+import {type Task} from './tasks'
 import type {Workspace} from './tasks-workspace'
 
 const props=defineProps<{data:Workspace}>()
-const emit=defineEmits<{open:[task:Task]}>()
+const emit=defineEmits<{open:[task:Task];toggle:[task:Task]}>()
 const route=useRoute(),router=useRouter()
 const groups=[
  {key:'all',label:'全部任务'},{key:'todo',label:'待办'},{key:'in_progress',label:'进行中'},
@@ -71,19 +72,7 @@ function detail(task:Task){
  </section>
  <section class="surface list-panel" aria-label="任务结果">
   <div class="panel-heading"><h2>查询结果 · {{results.length}} 项</h2><span class="muted">按到期时间优先</span></div>
-  <article v-for="t in rows" :key="t.id" class="workspace-item">
-   <div class="record">
-    <button class="task-name" @click="emit('open',t)">{{t.title}}</button>
-    <div class="meta">
-     <span>{{statusLabel[t.status]}}</span>
-     <span>{{data.projects.find(p=>p.id===t.project_id)?.title||'未关联项目'}}</span>
-     <span>计划 {{t.planned_date||'未安排'}}</span>
-     <span v-if="t.due_at" :class="{'danger-text':t.overdue}">{{t.overdue?'已逾期':'到期'}} {{t.due_at.replace('T',' ')}}</span>
-     <span v-if="t.schedule_conflict" class="danger-text">排期冲突</span>
-    </div>
-   </div>
-   <a-button @click="detail(t)">任务操作</a-button>
-  </article>
+  <TaskColumns :data="data" :rows="rows" @toggle="emit('toggle',$event)" @open="emit('open',$event)" @detail="detail"/>
   <div v-if="!rows.length" class="empty-state">
    <p>{{data.tasks.length?'没有符合条件的记录':'暂无记录'}}</p>
    <a-button v-if="data.tasks.length" @click="filter('unfinished','')">清除条件</a-button>
@@ -107,10 +96,6 @@ function detail(task:Task){
 .quick,.search-line,.meta,.workspace-item{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .quick{margin-top:16px;gap:8px}
 .search-line .arco-input-wrapper{flex:1;min-width:140px;max-width:400px}
-.workspace-item{padding:16px 0;border-bottom:1px solid var(--color-border-2);justify-content:space-between}
-.record{flex:1;min-width:0;overflow-wrap:anywhere}
-.task-name{font:inherit;font-weight:600;background:none;text-align:left;border:0;padding:0;color:#5734ba;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
-.meta{font-size:13px;color:#60677d;margin-top:8px;gap:6px 18px}
 @media(max-width:768px){
  .task-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  .task-metrics button{padding:10px;font-size:13px}

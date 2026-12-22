@@ -2,7 +2,7 @@
 // 任务编辑和退回共用父工作区的实际读取结果。
 import {useReceipt} from './use-receipt'
 import TaskChangeDetails from './TaskChangeDetails.vue'
-import {fieldText,compare,editFields,fields,fieldLabels,operations,type Field} from './task-edit'
+import {equal,fieldText,compare,editFields,fields,fieldLabels,operations,type Field} from './task-edit'
 import UndoButton from './UndoButton.vue'
 import {ref,watch,nextTick,computed} from 'vue'
 import {onUnmounted} from "vue"
@@ -11,7 +11,7 @@ import {request,RequestError} from './api'
 import {basePath} from './main'
 import {type Task,type Project,statusLabel} from './tasks'
 const route=useRoute()
-const props=defineProps<{create?:string;date?:string;task:Task|null;projects:Project[];csrf:string;loading:boolean;loadError:string}>()
+const props=defineProps<{tags:import('./tasks').Tag[];create?:string;date?:string;task:Task|null;projects:Project[];csrf:string;loading:boolean;loadError:string}>()
 const emit=defineEmits<{close:[];saved:[message:string];refresh:[];denied:[message:string]}>()
 const editing=ref(false),busy=ref(false),error=ref(''),saved=ref('')
 const stale=computed(()=>props.loading||!!props.loadError)
@@ -55,7 +55,7 @@ watch([()=>props.task,stale],()=>{
 const discard=ref(false),stay=ref(false),closing=ref(false)
 const {send,verifying:checking}=useReceipt()
 function blank(project_id:number|null=null){
- return {title:'',description:'',project_id,planned_date:props.create==='today'?props.date||'':'',due_at:'',
+ return {tag_ids:[] as number[],title:'',description:'',project_id,planned_date:props.create==='today'?props.date||'':'',due_at:'',
   weight:1,value_basis:'',immediate_response:false,next_action:''}
 }
 const form=ref(blank()),initial=ref('')
@@ -123,7 +123,7 @@ function resolve(){
  if(!latest.value||unresolved.value)return
  const next=editFields(latest.value)
  for(const row of differences.value){
-  if(row.before!==row.draft&&choices.value[row.key]!=='latest')Object.assign(next,{[row.key]:row.draft})
+  if(!equal(row.before,row.draft)&&choices.value[row.key]!=='latest')Object.assign(next,{[row.key]:row.draft})
  }
  form.value=next
  initial.value=JSON.stringify(editFields(latest.value))
@@ -140,7 +140,7 @@ async function verify(){
   if(props.task?.id!==base.id)return
   verifying.value=false
   const current=editFields(task)
-  if(fields.every(key=>current[key]===(key==='title'?form.value.title.trim():form.value[key]))){
+  if(fields.every(key=>equal(current[key],key==='title'?form.value.title.trim():form.value[key]))){
    editing.value=false;error.value='';saved.value='已核实，当前内容与输入一致'
    emit('saved',saved.value)
   }else if(task.version===base.version){
@@ -202,7 +202,7 @@ async function write(event?:AuditEvent){
   <a-button v-if="verifying" :loading="busy" @click="verify">重新核实结果</a-button>
   <section v-if="latest&&task" class="task-difference">
    <h3>核对任务 #{{task.id}} 的改动</h3>
-   <p v-if="!differences.some(d=>d.before!==d.after)">状态、关联规则或其他信息发生变化，当前状态为{{statusLabel[latest.status]}}。</p>
+   <p v-if="!differences.some(d=>!equal(d.before,d.after))">状态、关联规则或其他信息发生变化，当前状态为{{statusLabel[latest.status]}}。</p>
    <article v-for="row in differences" :key="row.key">
     <strong>{{fieldLabels[row.key]}}</strong>
     <div>原值 · {{fieldText(row.before)}}</div>
@@ -221,6 +221,12 @@ async function write(event?:AuditEvent){
   <form v-if="editing" class="task-edit" @submit.prevent="submit()">
    <fieldset class="task-edit" :disabled="!!latest||verifying||busy||checking">
    <label for="edit-title">任务名称</label><a-input ref="titleInput" v-model="form.title" :input-attrs="{id:'edit-title',required:true}" :disabled="busy"/>
+   <div v-if="tags.length" class="tag-checks" role="group" aria-label="任务标签">
+    <label v-for="tag in tags.filter(g=>g.active||form.tag_ids.includes(g.id))" :key="tag.id">
+     <input type="checkbox" v-model="form.tag_ids" :value="tag.id" :disabled="!tag.active">
+     <span :style="{borderColor:tag.color}">{{tag.name}}{{tag.active?'':'（已停用）'}}</span>
+    </label>
+   </div>
    <label for="edit-description">任务说明</label><textarea id="edit-description" v-model="form.description" :disabled="busy" rows="5"></textarea><small class="muted">可选，最多 10000 字，保留换行。</small>
    <label for="edit-project">所属项目</label><select id="edit-project" v-model="form.project_id" :disabled="busy"><option :value="null">未关联项目</option><option v-for="project in projects" :value="project.id" :key="project.id">{{project.title}}{{project.status==='completed'?'（已完成）':''}}</option></select>
    <label for="edit-planned">计划执行日</label><input id="edit-planned" type="date" v-model="form.planned_date" :disabled="busy"/>
@@ -239,7 +245,7 @@ async function write(event?:AuditEvent){
    <a-button v-if="checking" :loading="busy" @click="submit(stay)">核实保存结果</a-button>
    <a-button v-if="error.includes('不存在')" :disabled="busy" @click="leave(false,true)">放弃输入并刷新</a-button>
   </form>
-  <div v-else-if="task" class="task-details"><div class="drawer-actions"><a-button ref="editButton" id="edit-task-button" :disabled="!!pendingUndo" type="primary" @click="edit">编辑任务</a-button><router-link :to="{path:'/tasks/'+task.id+'/',query:route.path==='/tasks/'?{...route.query,from:'tasks'}:{}}" custom v-slot="{href,navigate}"><a-button :href="href" @click="navigate($event);emit('close')">更多任务操作</a-button></router-link></div><h2>{{task.title}}</h2><dl><dt>权重与来源</dt><dd>{{task.weight}} · {{task.entry==='today'?'今日计划':task.entry==='tasks'?'任务列表':task.maintenance_rule_id?'维护规则':task.source_idea_id?'想法':'来源未记录'}}</dd><dt>任务说明</dt><dd class="plain-text">{{task.description||'暂无说明'}}</dd><dt>执行状态</dt><dd>{{statusLabel[task.status]||task.status}}</dd><dt>所属项目</dt><dd>{{projects.find(p=>p.id===task?.project_id)?.title||'未关联项目'}}</dd><dt>计划执行日</dt><dd>{{task.planned_date||'未安排'}}</dd><dt>到期时间（北京时间）</dt><dd>{{task.due_at?.replace('T',' ')||'未设置'}}</dd><dt>价值依据</dt><dd class="plain-text">{{task.value_basis||'未填写'}}</dd><dt>即时响应</dt><dd>{{task.immediate_response?'需要':'不需要'}}</dd><dt>下一步</dt><dd class="plain-text">{{task.next_action||'未填写'}}</dd><template v-if="task.maintenance"><dt>维护规则</dt><dd>{{task.maintenance.title}}<span v-if="task.maintenance.frequency==='completion_based'"> · 完成后 {{task.maintenance.interval_days}} 天</span></dd></template></dl><p class="muted">通过更多任务操作调整执行状态、价值依据、即时响应、下一步和象限。</p></div>
+  <div v-else-if="task" class="task-details"><div class="drawer-actions"><a-button ref="editButton" id="edit-task-button" :disabled="!!pendingUndo" type="primary" @click="edit">编辑任务</a-button><router-link :to="{path:'/tasks/'+task.id+'/',query:route.path==='/tasks/'?{...route.query,from:'tasks'}:{}}" custom v-slot="{href,navigate}"><a-button :href="href" @click="navigate($event);emit('close')">更多任务操作</a-button></router-link></div><h2>{{task.title}}</h2><dl><dt>任务标签</dt><dd>{{tags.filter(g=>task?.tag_ids.includes(g.id)).map(g=>g.name).join('、')||'无标签'}}</dd><dt>权重与来源</dt><dd>{{task.weight}} · {{task.entry==='today'?'今日计划':task.entry==='tasks'?'任务列表':task.maintenance_rule_id?'维护规则':task.source_idea_id?'想法':'来源未记录'}}</dd><dt>任务说明</dt><dd class="plain-text">{{task.description||'暂无说明'}}</dd><dt>执行状态</dt><dd>{{statusLabel[task.status]||task.status}}</dd><dt>所属项目</dt><dd>{{projects.find(p=>p.id===task?.project_id)?.title||'未关联项目'}}</dd><dt>计划执行日</dt><dd>{{task.planned_date||'未安排'}}</dd><dt>到期时间（北京时间）</dt><dd>{{task.due_at?.replace('T',' ')||'未设置'}}</dd><dt>价值依据</dt><dd class="plain-text">{{task.value_basis||'未填写'}}</dd><dt>即时响应</dt><dd>{{task.immediate_response?'需要':'不需要'}}</dd><dt>下一步</dt><dd class="plain-text">{{task.next_action||'未填写'}}</dd><template v-if="task.maintenance"><dt>维护规则</dt><dd>{{task.maintenance.title}}<span v-if="task.maintenance.frequency==='completion_based'"> · 完成后 {{task.maintenance.interval_days}} 天</span></dd></template></dl><p class="muted">通过更多任务操作调整执行状态、价值依据、即时响应、下一步和象限。</p></div>
   <section v-if="!editing&&task" aria-label="操作日志">
    <h3>操作日志</h3><p class="muted">可展开核对编辑前后值。退回会检查后续修改，成功后保留新日志。</p>
    <a-alert v-if="auditError" type="error" role="alert">{{auditError}}</a-alert>
@@ -269,4 +275,6 @@ fieldset.task-edit{border:0;padding:0;margin:0;min-width:0}
 .task-difference article{white-space:pre-wrap;padding:12px 0}
 .task-difference button{max-width:100%;height:auto;min-height:40px;white-space:normal;margin:4px 0}
 .audit-events{padding-left:1.3rem;overflow-wrap:anywhere}.audit-events li{margin-block:1rem}
+.tag-checks,.tag-checks label{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-height:38px}
+.tag-checks span{border-left:4px solid;padding-left:4px;overflow-wrap:anywhere}
 </style>

@@ -38,3 +38,36 @@ def project_fields(projects, ident, title, *, purpose='', description='', expect
             raise ValueError('请先重开已完成的母项目')
         current = indexed[current].get('parent_project_id')
     return dict(fields, parent_project_id=parent_project_id)
+
+
+def progress(data, root):
+    """Resolve each task once, preferring ownership over every linked path."""
+    projects = {p['id']: p for p in data['projects']}
+    children = {}
+    for p in projects.values():
+        children.setdefault(p.get('parent_project_id'), []).append(p['id'])
+    scope, pending, links = set(), [root], {}
+    while pending:
+        ident = pending.pop()
+        if ident in scope:
+            continue
+        scope.add(ident)
+        pending.extend(children.get(ident, ()))
+        for link in projects[ident].get('task_links', []):
+            if link['counted']:
+                links.setdefault(link['task_id'], []).append(link['weight'])
+    items = {}
+    for task in data['tasks']:
+        if task.get('deleted_at') or task.get('status') in ('cancelled','canceled') or task.get('cancelled_at'):
+            continue
+        weight = task.get('weight') or 1
+        key = task['id']
+        if task.get('project_id') not in scope:
+            if key not in links:
+                continue
+            weight = max(value or weight for value in links[key])
+        items[key] = (weight, task['status']=='done')
+    total = sum(w for w, _ in items.values())
+    completed = [w for w, done in items.values() if done]
+    return dict(count=len(items), done=len(completed), weight=total, done_weight=sum(completed),
+                percent=round(sum(completed)/total*100, 2) if total else None)

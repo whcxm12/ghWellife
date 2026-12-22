@@ -29,7 +29,7 @@ def project_tree(page, base, width):
     expect(page.locator(".tree")).to_contain_text("未开始")
     button(page, "编辑项目").click()
     page.get_by_label("说明", exact=True).fill("说明" * 60)
-    page.locator(".tree select").select_option(label="顶层")
+    page.get_by_label("母项目", exact=False).select_option(label="顶层")
     button(page, "保存项目").click()
     expect(page.get_by_text("随同移动", exact=False)).to_be_visible()
     lose_response(page)

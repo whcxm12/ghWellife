@@ -16,6 +16,9 @@ class TaskAPIHandlerMixin:
             'id', 'title', 'status', 'source_idea_id', 'created_at', 'planned_date',
             'due_at', 'completed_at', 'value_basis', 'next_action', 'priority_override')}
         result['goal_ids'] = [goal['id'] for goal in tm.list_goals() if task['id'] in goal['task_ids']]
+        result['tag_ids']=task.get('tag_ids',[])
+        result['linked_projects']=[p['id'] for p in tm.list_projects()
+                                   if any(l['task_id']==task['id'] for l in p.get('task_links',[]))]
         result.update(description=task.get('description', ''), project_id=task.get('project_id'),
                       entry=task.get('entry', ''), weight=task.get('weight', 1),
                       maintenance_rule_id=task.get('maintenance_rule_id'),
@@ -88,7 +91,7 @@ class TaskAPIHandlerMixin:
                     'date': now.date().isoformat(),
                     'plan_date': plan_date,
                     'settings': tm.get_daily_plan_settings(),
-                    'tasks': projections,
+                    'tasks': projections,'tags':tm.list_tags(),
                     'summary': {'completed_count': completed_count, 'task_count': len(selected),
                         'big_rock_count': sum(task['id'] in plan['big_rock_task_ids'] for task in selected),
                         'progress': progress, 'progress_percent': int(progress * 100 + 0.5)},
@@ -157,7 +160,7 @@ class TaskAPIHandlerMixin:
                     self.task_json({'saved':True})
                     return True
             required = {'id','version','title','description','project_id','planned_date','due_at'}
-            required.update(set(data) & {'weight','immediate_response','value_basis','next_action'})
+            required.update(set(data) & {'weight','immediate_response','value_basis','next_action','tag_ids'})
             if set(data) != required | {'csrf_token'} or type(data['id']) is not int or data['id'] <= 0:
                 raise ValueError('Invalid fields')
             tm = self.task_management
@@ -172,4 +175,3 @@ class TaskAPIHandlerMixin:
         except (ValueError, TypeError, UnicodeError, OverflowError, RecursionError):
             self.task_json({'error': 'invalid_fields'}, 400)
         return True
-

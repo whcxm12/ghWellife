@@ -76,7 +76,7 @@ class ReworkChecks(unittest.TestCase):
             with (
                 self.subTest(size=len(paths)),
                 patch.object(release_check, 'restricted_page'),
-                patch.object(release_check, 'public_checks', return_value=dict(assets=3, anonymous=8)),
+                patch.object(release_check, 'public_checks', return_value=dict(assets=4, anonymous=8)),
                 patch.object(release_check, 'layouts', return_value=48),
                 patch.object(release_check, 'navigation', side_effect=lambda p, b, w: [
                     item for item in paths if item[0] == w]),
@@ -94,7 +94,7 @@ class ReworkChecks(unittest.TestCase):
         events = []
         for stage in ['startup', 'business', 'layout']:
             events.extend([dict(stage=stage, status='running'), dict(stage=stage, status='passed', elapsed_ms=0)])
-        summary = dict(status='passed', scope='loopback', unchanged=True, assets=3, anonymous=8,
+        summary = dict(status='passed', scope='loopback', unchanged=True, assets=4, anonymous=8,
                        history=18, layouts=48, errors=0, writes=0)
 
         def status(rows):

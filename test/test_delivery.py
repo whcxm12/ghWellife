@@ -131,7 +131,7 @@ class Delivery(unittest.TestCase):
         evidence = []
         for stage in ('startup', 'business', 'layout'):
             evidence.extend([dict(stage=stage, status='running'), dict(stage=stage, status='passed', elapsed_ms=10)])
-        counts = dict(status='passed', scope='loopback', unchanged=True, assets=3, anonymous=8,
+        counts = dict(status='passed', scope='loopback', unchanged=True, assets=4, anonymous=8,
                       history=18, layouts=48, errors=0, writes=0)
         for rows, expected in [(evidence + [counts], 'passed'), ([counts], 'failed'),
                                (evidence + [dict(counts, writes=1)], 'failed'),

@@ -41,7 +41,7 @@ def web_dashboard(modules, tm, stock, now):
         periods = tm.get_goal_period_context(now)
         goals = [
             {**{key: g[key] for key in ('id', 'title', 'period_type', 'kind', 'target_value', 'actual_value')},
-             'progress': tm.get_dashboard_goal_status(g)}
+             'progress': tm.get_dashboard_goal_status(g,periods['current_day'])}
             for g in tm.list_goals() if g['period'] == periods['current_' + g['period_type']]
         ]
     state = stock.ledger.snapshot()

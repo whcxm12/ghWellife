@@ -9,9 +9,11 @@ class FrontendBudget(unittest.TestCase):
     def test_resources_remain_smaller_than_the_phase_two_baseline(self):
         # Keep the release contract and Vite's default 500 kB chunk warning boundary.
         files = [p for p in ASSETS.rglob('*') if p.is_file()]
-        self.assertEqual(len(files), 3)
+        self.assertEqual(len(files), 4)
         self.assertEqual(sum(p.name == 'startup.js' for p in files), 1)
-        js, = [p for p in files if p.suffix == '.js' and p.name != 'startup.js']
+        js, = ASSETS.glob('index-*.js')
+        framework, = ASSETS.glob('framework-*.js')
+        self.assertLessEqual(framework.stat().st_size, 500_000)
         css, = [p for p in files if p.suffix == '.css']
         self.assertLessEqual(js.stat().st_size, 500_000)
         self.assertLessEqual(css.stat().st_size, 433_976)

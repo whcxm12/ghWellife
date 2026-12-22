@@ -23,15 +23,40 @@ def candidate(tm, fields, rule_id=None):
         raise ValueError('Invalid time')
     time.fromisoformat(clock)
     result = dict(old, title=title, frequency=kind, lead_days=lead, due_time=clock)
-    if kind == 'weekly':
+    start=fields.get('start_date',old.get('start_date',''))
+    end=fields.get('end_date',old.get('end_date',''))
+    for value in (start,end):
+        if value and date.fromisoformat(value).isoformat()!=value:
+            raise ValueError('Invalid range')
+    if end and end<start:
+        raise ValueError('End before start')
+    result.update(start_date=start,end_date=end)
+    if kind=='daily':
+        return result
+    if kind=='interval':
+        origin=fields.get('origin','')
+        interval=int(fields['interval_days'])
+        if not origin or date.fromisoformat(origin).isoformat()!=origin or interval<1:
+            raise ValueError('Invalid interval')
+        result.update(origin=origin,interval_days=interval)
+    elif kind=='yearly':
+        annual=fields.get('annual','')
+        if not annual or date.fromisoformat('2000-'+annual).isoformat()[5:]!=annual:
+            raise ValueError('Invalid anniversary')
+        result['annual']=annual
+    elif kind == 'weekly':
         days = fields.get('weekdays')
         if not days or any(type(d) is not int or not 1 <= d <= 7 for d in days):
             raise ValueError('Select weekdays')
         result['weekdays'] = sorted(set(days))
     elif kind == 'monthly':
-        result['day_of_month'] = int(fields['day_of_month'])
-        if not 1 <= result['day_of_month'] <= 31:
-            raise ValueError('Invalid day of month')
+        days=fields.get('month_days')
+        if days is None:
+            days=[int(fields['day_of_month'])]
+        if not isinstance(days,list) or not days or any(type(d)is not int or not 1<=d<=31 for d in days):
+            raise ValueError('Invalid monthly dates')
+        result['month_days']=sorted(set(days))
+        result['day_of_month']=min(days)
     elif kind == 'completion_based':
         first = fields['first_due_date']
         interval = int(fields['interval_days'])
@@ -62,16 +87,28 @@ def dates(rule, today):
         yield date.fromisoformat(rule.get('next_due_date') or rule['first_due_date'])
         return
     day = min(today, date.fromisoformat(rule.get('checked_date',today.isoformat())))
-    if rule['frequency'] == 'weekly':
-        while True:
-            if day.isoweekday() in rule['weekdays']:
+    if rule.get('start_date'):
+        day=max(day,date.fromisoformat(rule['start_date']))
+    kind=rule['frequency']
+    if kind=='interval':
+        origin=date.fromisoformat(rule['origin'])
+        every=rule['interval_days']
+        day=origin+timedelta(days=max(0,((day-origin).days+every-1)//every)*every)
+    while True:
+        if kind=='monthly':
+            last=monthrange(day.year,day.month)[1]
+            requested=rule.get('month_days') or [rule['day_of_month']]
+            for d in sorted({min(n,last) for n in requested}):
+                yield day.replace(day=d)
+            day=day.replace(day=last)+timedelta(days=1)
+        elif kind=='yearly':
+            month,n=map(int,rule['annual'].split('-'))
+            yield date(day.year,month,min(n,monthrange(day.year,month)[1]))
+            day=date(day.year+1,1,1)
+        else:
+            if kind!='weekly' or day.isoweekday() in rule['weekdays']:
                 yield day
-            day += timedelta(days=1)
-    else:
-        while True:
-            last = monthrange(day.year,day.month)[1]
-            yield day.replace(day=min(last,rule['day_of_month']))
-            day = day.replace(day=last)+timedelta(days=1)
+            day+=timedelta(days=rule['interval_days'] if kind=='interval' else 1)
 
 
 def occurrences(tm, rule, now, forecast=False):
@@ -79,9 +116,17 @@ def occurrences(tm, rule, now, forecast=False):
     taken = {t.get('maintenance_due_date') for t in tm.data['tasks']
              if rule.get('id') and t.get('maintenance_rule_id') == rule['id']}
     taken.update(rule.get('skipped', {}))
+    start=date.fromisoformat(rule['start_date']) if rule.get('start_date') else date.min
+    end=date.fromisoformat(rule['end_date']) if rule.get('end_date') else date.max
+    if now.date()>end or (not forecast and now.date()<start):
+        return
     window = now.date()+timedelta(days=rule['lead_days'])
     future = 0
     for day in dates(rule, now.date()):
+        if day<start:
+            continue
+        if day>end:
+            break
         if day > window and (not forecast or future >= 5):
             break
         key = day.isoformat()
@@ -91,8 +136,8 @@ def occurrences(tm, rule, now, forecast=False):
         expired = local(datetime.fromisoformat(due)) <= now
         if not expired:
             future += 1
-        yield dict(generation=(day-timedelta(days=rule['lead_days'])).isoformat(),
-                   planned_date=key, due_at=due, expired=expired, immediate=not expired and day<=window)
+        yield dict(generation=max(start,day-timedelta(days=rule['lead_days'])).isoformat(),
+                   planned_date=key, due_at=due, expired=expired, immediate=not expired and start<=now.date() and day<=window)
 
 
 def require_future(rule, now):

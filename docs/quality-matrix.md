@@ -41,6 +41,10 @@
 |AC-35|P03 P04.1|R3 R7|TM06|统一任务窗口、失败与连续新建、排期和扩展字段退回|task_batch.task_create test_task_batch.test_full_task_creation_edit_undo_and_validation|
 |AC-36|P05|R3 R7|TM17|五种自然周期、跨月周与跨级关系、查询与层级回读|task_batch.goal_periods test_task_batch.test_goal_periods_and_parents|
 |AC-37|P04.4|R3 R7|TM23|每周多选预览、到期边界与并发重试、历史规则跳过逾期|task_batch.weekly_schedule test_task_batch.test_weekly_schedule_boundaries_and_retries test_task_batch.test_monthly_and_completion_expiry|
+|AC-38|P04.2|R3 R7|TM04|不同项目独立权重、子树去重、转入关联项目与退回|task_extensions.cross_project test_task_extensions.test_project_weights_and_ownership test_task_extensions.test_transfer_and_tag_dependencies|
+|AC-39|P04.1 P04.6|R3 R7|TM08|多标签、固定列与自选列偏好、合并停用及退回保护|task_extensions.tags test_task_extensions.test_tag_merge_and_history test_task_extensions.test_transfer_and_tag_dependencies|
+|AC-40|P05|R3 R7|TM20|三种指标方向、登记与期初值依据、超额及零分母|task_extensions.indicator test_task_extensions.test_indicator_directions_and_baseline test_task_extensions.test_indicator_source_and_precision|
+|AC-41|P04.4|R3 R7|TM24|日历规则预览、固定起点和月末合并、跨年有效期|task_extensions.calendar test_task_extensions.test_calendar_previews_and_generation test_task_extensions.test_calendar_active_range_and_year_boundary|
 
 ## 使用边界
 

@@ -7,6 +7,8 @@ const props=defineProps<{rule?:Rule|null;today:string;csrf:string;busy:boolean;e
 const emit=defineEmits<{close:[];save:[fields:Record<string,unknown>];verify:[]}>()
 const r=props.rule
 const form=ref({title:r?.title||'',frequency:r?.frequency||'weekly',weekdays:r?.weekdays.slice()||[],
+ origin:r?.origin||props.today,annual:r?.annual||'01-01',month_days:r?.month_days.length?r.month_days.slice():[Number(r?.day_of_month||10)],
+ start_date:r?r.start_date:props.today,end_date:r?.end_date||'',
  due_time:r?.due_time||'18:00',lead_days:String(r?.lead_days||0),day_of_month:String(r?.day_of_month||10),
  first_due_date:r?.first_due_date||props.today,interval_days:String(r?.interval_days||14)})
 const payload=computed(()=>({...form.value,...(r?{id:r.id,rule_version:r.rule_version}:{}),lead_days:String(form.value.lead_days),
@@ -20,6 +22,8 @@ async function preview(){
  const f=form.value
  if(!f.title.trim()){warning.value='请填写规则名称';title.value?.focus();return}
  if(!f.frequency){warning.value='请选择重复频率';return}
+ if(f.end_date&&f.end_date<f.start_date){warning.value='结束日不能早于生效日';return}
+ if(f.frequency==='monthly'&&!f.month_days.length){warning.value='请至少选择一个日期';return}
  if(f.frequency==='weekly'&&!f.weekdays.length){warning.value='请至少选择一个星期';return}
  reading.value=true;warning.value=''
  try{
@@ -35,12 +39,22 @@ async function preview(){
     <label for="rule-title">规则名称</label><input id="rule-title" ref="title" v-model="form.title">
     <label for="rule-frequency">重复频率</label>
     <select id="rule-frequency" v-model="form.frequency" :disabled="!!r">
-     <option value="">请选择</option><option value="weekly">每周</option><option value="monthly">每月固定日期</option><option value="completion_based">完成后计周期</option>
+     <option value="">请选择</option><option value="daily">每天</option><option value="interval">固定间隔</option><option value="yearly">每年</option><option value="weekly">每周</option><option value="monthly">每月多日</option><option value="completion_based">完成后计周期</option>
     </select>
     <div v-if="form.frequency==='weekly'" class="week">
      <label v-for="(day,i) in '一二三四五六日'" :key="day"><input type="checkbox" v-model="form.weekdays" :value="i+1">星期{{day}}</label>
     </div>
-    <template v-if="form.frequency==='monthly'"><label for="rule-day">每月几日</label><input id="rule-day" type="number" min="1" max="31" v-model="form.day_of_month" required></template>
+    <template v-if="form.frequency==='monthly'">
+     <strong>到期日可多选，缺少日期取月末，同日只生成一次</strong>
+     <div class="week"><label v-for="d in 31" :key="d"><input type="checkbox" v-model="form.month_days" :value="d">{{d}}日</label></div>
+    </template>
+    <label v-if="form.frequency==='yearly'">每年月日<input v-model="form.annual" placeholder="02-29" pattern="[0-9]{2}-[0-9]{2}" required></label>
+    <template v-if="form.frequency==='interval'">
+     <label>原始起点<input type="date" v-model="form.origin" required></label>
+     <label>固定间隔天数<input v-model="form.interval_days" type="number" min="1" required></label>
+    </template>
+    <label>生效日<input v-model="form.start_date" type="date" :required="!r"></label>
+    <label>结束日（含当天，留空长期有效）<input v-model="form.end_date" type="date"></label>
     <template v-if="form.frequency==='completion_based'"><label for="rule-first">首次到期日</label><input id="rule-first" type="date" v-model="form.first_due_date" required>
      <label for="rule-interval">完成后间隔天数</label><input id="rule-interval" type="number" min="1" v-model="form.interval_days" required></template>
     <label for="rule-clock">到期时间（北京时间）</label><input type="time" id="rule-clock" v-model="form.due_time" required>

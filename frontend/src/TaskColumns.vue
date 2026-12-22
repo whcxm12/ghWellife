@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import {ref,computed,watch} from 'vue'
+import {statusLabel,type Task} from './tasks'
+import type {Workspace} from './tasks-workspace'
+const props=defineProps<{data:Workspace;rows:Task[]}>()
+defineEmits<{open:[task:Task];toggle:[task:Task];detail:[task:Task]}>()
+const labels:Record<string,string>={tags:'任务标签',owner:'所属项目',goal:'关联目标',status:'状态',priority:'象限',
+ plan:'计划执行日',due:'到期时间',late:'逾期天数',description:'说明',linked:'关联项目',weight:'权重',entry:'来源',created:'创建时间',completed:'实际完成时间',next:'下一步'}
+const keys=Object.keys(labels),defaults=()=>keys.slice(0,8)
+const storage='task-table-v1'
+function read(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(storage)||'null')
+  if(Array.isArray(saved)&&saved.every(k=>keys.includes(k)))return [...new Set<string>(saved)]
+ }catch{ /* storage unavailable */ }
+ return defaults()
+}
+const visible=ref(read()),error=ref('')
+watch(visible,value=>{
+ try{localStorage.setItem(storage,JSON.stringify(value))}
+ catch{error.value='无法保存列偏好，当前页面仍可使用。'}
+},{deep:true})
+function up(i:number){
+ const [item]=visible.value.splice(i,1)
+ visible.value.splice(i-1,0,item)
+}
+const project=computed(()=>new Map(props.data.projects.map(p=>[p.id,p.title])))
+function cells(t:Task):Record<string,unknown>{
+ const late=t.overdue?Math.ceil((Date.parse(props.data.date)-Date.parse(t.due_at.slice(0,10)))/86400000):0
+ return {owner:project.value.get(t.project_id||0),goal:t.goal_ids.map(i=>props.data.goal_names[i]).join('、'),
+  status:statusLabel[t.status],priority:t.priority.label||props.data.quadrants[String(t.priority.quadrant)],
+  plan:t.planned_date,due:t.due_at.replace('T',' '),late,description:t.description,weight:t.weight,
+  linked:t.linked_projects.map(id=>project.value.get(id)).join('、'),
+  entry:t.entry==='tasks'?'任务列表':t.entry==='today'?'今日计划':t.maintenance_rule_id?'维护规则':t.source_idea_id?'想法':'未记录',
+  created:t.created_at?.slice(0,16).replace('T',' '),completed:t.completed_at?.slice(0,16).replace('T',' '),next:t.next_action}
+}
+const records=computed(()=>props.rows.map(t=>({t,values:cells(t),tags:props.data.tags.filter(tag=>t.tag_ids.includes(tag.id))})))
+</script>
+<template>
+ <details><summary>显示列与顺序</summary>
+  <div class="fields">
+   <span v-for="(k,i) in [...visible,...keys.filter(key=>!visible.includes(key))]" :key="k">
+    <label><input type="checkbox" :value="k" v-model="visible">{{labels[k]}}</label>
+    <button v-if="i>0&&i<visible.length" :aria-label="'上移'+labels[k]" @click="up(i)">↑</button>
+   </span>
+   <a-button @click="visible=defaults()">恢复默认列</a-button>
+  </div><p v-if="error" role="alert">{{error}}</p>
+ </details>
+ <div v-if="rows.length" class="scroll" tabindex="0" aria-label="任务明细">
+  <table><thead><tr><th>完成</th><th>名称</th><th v-for="k in visible" :key="k">{{labels[k]}}</th><th>操作</th></tr></thead>
+   <tbody><tr v-for="{t,values,tags} in records" :key="t.id" class="workspace-item">
+    <td><input type="checkbox" :checked="t.status==='done'" :aria-label="'完成：'+t.title" @click.prevent="$emit('toggle',t)"></td>
+    <td><button class="task-name" @click="$emit('open',t)">{{t.title}}</button>
+     <small v-if="t.schedule_conflict" class="danger-text">排期冲突</small></td>
+    <td v-for="k in visible" :key="k" :class="[k,{ 'danger-text':t.overdue&&k==='due'}]" :data-label="labels[k]">
+     <template v-if="k==='tags'">
+      <span v-for="tag in tags" :key="tag.id" class="tag" :style="{borderColor:tag.color}">{{tag.name}}{{tag.active?'':'（已停用）'}}</span>
+      <span v-if="!tags.length">—</span>
+     </template>
+     <template v-else>{{values[k]===''||values[k]==null?'—':values[k]}}</template>
+    </td>
+    <td><a-button @click="$emit('detail',t)">任务操作</a-button></td>
+   </tr></tbody>
+  </table>
+ </div>
+</template>
+<style scoped>
+summary{cursor:pointer;line-height:42px;color:var(--accent)}.fields,.fields span,.fields label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fields{gap:10px 18px;padding:12px}.fields button{min-width:32px;min-height:34px;cursor:pointer}
+.scroll{overflow:auto;max-width:100%}table{border-spacing:0;width:100%;font-size:14px;text-align:left}
+td,th{background:var(--paper);border-bottom:1px solid var(--color-border-2);padding:12px 8px;overflow-wrap:anywhere;min-width:110px;max-width:245px}
+th{background:#f5f6fa;color:#444965}tr.workspace-item{display:table-row}
+td:first-child,th:first-child{min-width:56px;width:56px;position:sticky;left:0;z-index:1;text-align:center}
+td:nth-child(2),th:nth-child(2){position:sticky;left:56px;min-width:165px;z-index:1;box-shadow:3px 0 5px #2030570a}
+td:last-child,th:last-child{position:sticky;right:0;box-shadow:-3px 0 6px #2030570c}
+.task-name{font:inherit;color:#5734ba;font-weight:600;cursor:pointer;background:none;border:0;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.tag{display:inline-block;padding:3px 6px;border-left:4px solid;background:#f4f5f9;margin:2px;max-width:100%}
+@media(max-width:768px){
+ table,tbody{display:block}thead{display:none}tr.workspace-item{display:grid;grid-template-columns:36px minmax(0,1fr);padding:10px 0}
+ tr.workspace-item td{position:static;min-width:0;max-width:none;grid-column:2;border:0;padding:4px;box-shadow:none;width:auto}
+ tr.workspace-item td:first-child{grid-column:1;grid-row:1}td:nth-child(2){grid-row:1}td.tags{grid-row:2}
+ td[data-label]:not(.tags)::before{content:attr(data-label)' · ';color:#60677d}
+ button,.fields label{min-height:40px}input{width:20px;height:20px}
+}
+</style>

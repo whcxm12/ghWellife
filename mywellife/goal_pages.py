@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 import hashlib, json
 from .task_api import BEIJING
 from .goal_periods import goal_view
+from .indicators import measure
 from .audit import audit_context
 from .ai import AIModelError, generate_goal_draft, generate_summary_draft
 
@@ -30,8 +31,9 @@ class GoalPagesMixin:
             with tm.lock:
                 models=[{'id':m['id'],'name':m['name']} for m in tm.list_ai_models()]
                 if path.endswith('/goals'):
+                    today=self.goal_now().date().isoformat()
                     result={'revision':str(tm.data.get('goal_edit_revision',0)),'periods':tm.get_goal_period_context(self.goal_now()),'models':models,
-                        'goals':[{**{k:g[k] for k in GOAL_FIELDS},**goal_view(g),'progress':tm.get_dashboard_goal_status(g)} for g in tm.list_goals()],
+                        'goals':[{**{k:g[k] for k in GOAL_FIELDS},**goal_view(g),**(dict(indicator=g['indicator'],**measure(g,today)) if g.get('indicator') else {'progress':tm.get_dashboard_goal_status(g)})} for g in tm.list_goals()],
                         'tasks':[{k:t.get(k) for k in ('id','title','status')} for t in tm.list_tasks()], 'draft':draft_view(tm.get_goal_draft())}
                 else:
                     query=parse_qs(urlsplit(self.path).query,max_num_fields=2)

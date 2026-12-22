@@ -171,7 +171,7 @@ function choose(value:'all'|'done'|'rocks'){filter.value=value
       <span class="task-marker"><IconCheck v-if="task.status==='done'"/></span>
     </button>
     <div class="task-copy">
-     <button class="task-title" :disabled="blocked" @click="selected=task.id">{{task.title}}</button>
+     <button class="task-title" :disabled="blocked" @click="selected=task.id">{{task.title}}</button><span v-for="tag in data.tags.filter(g=>task.tag_ids.includes(g.id))" :key="tag.id" :style="{borderLeft:'4px solid '+tag.color,paddingLeft:'4px'}">{{tag.name}}</span>
      <div class="task-meta">
       <span v-if="data.plan?.big_rock_task_ids.includes(task.id)" class="rock-tag"><IconStar/> 大石头</span>
       <span>{{statusLabel[task.status]}}</span>
@@ -196,7 +196,7 @@ function choose(value:'all'|'done'|'rocks'){filter.value=value
   <a-alert v-if="settingsError" type="error" role="alert">{{settingsError}}</a-alert><form class="task-edit" @submit.prevent="saveSettings"><label for="plan-limit">每日件数上限</label><input id="plan-limit" v-model="settings.daily_plan_limit" type="number" required :disabled="busy"/><label for="rock-limit">大石头件数上限</label><input id="rock-limit" v-model="settings.big_rock_limit" type="number" required :disabled="busy"/><label for="plan-time">每日生成时点（北京时间）</label><input id="plan-time" v-model="settings.generation_time" type="time" required :disabled="busy"/><p class="muted">已有计划保留手动调整，新计划使用新设置。</p><div class="drawer-actions"><a-button :disabled="busy" @click="settingsOpen=false">取消设置</a-button><a-button type="primary" html-type="submit" :loading="busy">保存今日计划设置</a-button></div></form>
  </a-modal>
  <PlanHistory v-if="historyDate!==null" :date="historyDate" @close="closeHistory" @denied="deny"/>
- <TaskDrawer :create="creating?'today':''" :date="data.date" :task="activeTask" :projects="data.projects" :csrf="props.csrf" :loading="loading" :load-error="error"
+ <TaskDrawer :tags="data.tags" :create="creating?'today':''" :date="data.date" :task="activeTask" :projects="data.projects" :csrf="props.csrf" :loading="loading" :load-error="error"
    @close="selected=null;creating=false" @saved="saved" @refresh="refresh" @denied="deny"/>
  </template>
 </template>

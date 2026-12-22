@@ -72,7 +72,8 @@ def public_checks(client, base, static):
         get('api/' + suffix, 401)
         anonymous += 1
     assets = [p for p in (static / 'assets').rglob('*') if p.is_file()]
-    assert len(assets) == 3
+    assert len(assets) == 4
+    assert sorted(p.suffix for p in assets) == ['.css','.js','.js','.js']
     for path in assets:
         remote = get('app/' + path.relative_to(static).as_posix())
         assert hashlib.sha256(remote.body()).digest() == hashlib.sha256(path.read_bytes()).digest()

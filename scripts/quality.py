@@ -22,8 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / 'docs/quality-matrix.md'
 BROWSER = ROOT / 'test/browser'
 SUITES = ('workbench', 'authentication', 'recovery', 'permissions', 'network_failures',
-          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch')
+          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch', 'task_extensions')
 VARIANTS = {
+    'task_extensions.cross_project': ['1440', '768', '390', '320'],
+    'task_extensions.tags': ['1440', '768', '390', '320'],
+    'task_extensions.indicator': ['1440', '768', '390', '320'],
+    'task_extensions.calendar': ['1440', '768', '390', '320'],
     'task_batch.project_tree': ['1440', '768', '390', '320'],
     'task_batch.task_create': ['1440', '768', '390', '320'],
     'task_batch.goal_periods': ['1440', '768', '390', '320'],
@@ -140,7 +144,7 @@ def rehearsal_result(text, timed_out=False):
     result = dict(status='failed', stages=[])
     active = 'browser'
     running = False
-    expected = dict(status='passed', scope='loopback', unchanged=True, assets=3, anonymous=8,
+    expected = dict(status='passed', scope='loopback', unchanged=True, assets=4, anonymous=8,
                     history=18, layouts=48, errors=0, writes=0)
     lines = text.splitlines()
     try:
