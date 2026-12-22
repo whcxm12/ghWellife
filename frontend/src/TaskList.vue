@@ -33,6 +33,11 @@ function apply(input:Record<string,unknown>,update=true){
 }
 watch(()=>route.query,q=>{
  if(route.path!=='/tasks/')return
+ if(!Object.keys(q).length&&props.data.settings.areas.list.view==='quadrants'){
+  const saved=props.data.task_filters.find(i=>i.id===props.data.default_filter)
+  void router.replace({query:{...saved?.query,view:'quadrants'}})
+  return
+ }
  const preset=!Object.keys(q).length&&props.data.task_filters.find(i=>i.id===props.data.default_filter)
  if(preset){savedId.value=preset.id;name.value=preset.name;apply(preset.query)}
  else apply(q,false)
@@ -74,9 +79,9 @@ function manage(operation:string){
 const matching=computed(()=>props.data.tasks.filter(t=>matches(t,f.value,week.value)))
 const totals=computed(()=>groups.map(g=>({...g,count:matching.value.filter(t=>includes(t,g.key,props.data)).length})))
 const results=computed(()=>matching.value.filter(t=>includes(t,scope.value,props.data)).sort((a,b)=>compare(a,b,f.value.sort)))
-const pages=computed(()=>Math.max(1,Math.ceil(results.value.length/20)))
+const pages=computed(()=>Math.max(1,Math.ceil(results.value.length/props.data.settings.areas.list.size)))
 const page=computed(()=>Math.min(pages.value,Math.max(1,Math.floor(Number(route.query.page)||1))))
-const rows=computed(()=>results.value.slice((page.value-1)*20,page.value*20))
+const rows=computed(()=>results.value.slice((page.value-1)*props.data.settings.areas.list.size,page.value*props.data.settings.areas.list.size))
 function move(next:number){void router.replace({query:{...route.query,page:next===1?undefined:next}})}
 function detail(task:Task){
  void router.push({path:'/tasks/'+task.id+'/',query:{...route.query,from:'tasks'}})
@@ -136,7 +141,7 @@ function detail(task:Task){
  <section class="surface list-panel" aria-label="任务结果">
   <div class="panel-heading"><h2>查询结果 · {{results.length}} 项</h2><label>排序 <select v-model="f.sort" @change="sync"><option value="">到期优先</option><option value="name">名称</option><option value="newest">最新建立</option></select></label></div>
   <div class="quick">
-   <a-button :aria-pressed="route.query.view!=='quadrants'" @click="router.replace({query:{...route.query,view:undefined}})">列表视图</a-button>
+   <a-button :aria-pressed="route.query.view!=='quadrants'" @click="router.replace({query:{...route.query,view:'list'}})">列表视图</a-button>
    <a-button :aria-pressed="route.query.view==='quadrants'" @click="router.replace({query:{...route.query,view:'quadrants'}})">四象限</a-button>
   </div>
   <Quadrants :busy="busy" v-if="route.query.view==='quadrants'" :data="data" :rows="results" @toggle="emit('toggle',$event)" @open="emit('open',$event)" @save="(a,f,done)=>emit('save',a,f,done)"/>

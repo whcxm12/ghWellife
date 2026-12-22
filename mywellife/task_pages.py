@@ -48,7 +48,9 @@ class TaskPagesHandlerMixin:
    rule_fields=('resume_day','resume_error','actions','terminated','project_block','start_date','end_date','origin','annual','id','title','frequency','day_of_month','lead_days','first_due_date','interval_days','next_due_date','paused')
    day=now.date().isoformat()
    plan=tm.data['daily_plans'].get(day,{})
-   result={'day_targets':sorted(tm.day_targets(day)),'plan_ids':plan.get('task_ids',[]),
+   from .preferences import settings
+   result={'settings':settings(tm),'advisors':[{k:m[k] for k in ('name','id')} for m in tm.list_ai_models()],
+    'day_targets':sorted(tm.day_targets(day)),'plan_ids':plan.get('task_ids',[]),
     'removed_ids':plan.get('manually_removed_task_ids',[]),'rocks':plan.get('big_rock_task_ids',[]),
     'rock_limit':tm.data['big_rock_limit'],'over_limit':plan.get('over_limit',False),
     'work_version':work_version(tm),'corrections':tm.data.get('corrections',[]),
@@ -95,6 +97,7 @@ class TaskPagesHandlerMixin:
     'rule-edit':('id','title','day_of_month','lead_days','first_due_date','interval_days'),
     'rule-pause':('id',),'rule-next':('id','next_due_date')}
    project_fields=('title','purpose','description','expected_outcome','planned_start','planned_end','parent_project_id')
+   schemas['preferences']=('area','values','settings_version','option')
    schemas['filter-save']=('name','query')
    schemas['filter-manage']=('id','operation','name')
    schemas['project-state']=('id','status')
@@ -155,7 +158,7 @@ class TaskPagesHandlerMixin:
     value=data[key]
     if key in ('id','task_id','context_project_id','source_idea_id'):
      if type(value)is not int or value<=0:raise ValueError()
-    elif key in ('indicator','query','work','template'):
+    elif key in ('values','indicator','query','work','template'):
      if not isinstance(value,dict):raise ValueError()
     elif key in ('tag_ids','ids','goal_ids','projects'):
      if not isinstance(value,list) or any(type(i)is not int or i<=0 for i in value):raise ValueError()
@@ -243,7 +246,11 @@ class TaskPagesHandlerMixin:
     with approval(reopen,now),tm.business_transaction():
      before=tm.day_targets(now.date().isoformat())
      if action in ('goal-action','goal-edit','goal-carry') and data['work_version']!=work_version(tm):raise StaleTaskError()
-     if action=='change-undo':
+     if action=='preferences':
+      from .preferences import settings,apply
+      if settings(tm)['version']!=data['settings_version']:raise StaleTaskError()
+      apply(tm,data['area'],data['values'],data['settings_version'],data['option'])
+     elif action=='change-undo':
       try:tm.undo_change(data['event_id'],data['change_version'],now)
       except ValueError as exc:raise StaleTaskError('Undo conflict') from exc
      elif action=='history-adjust':

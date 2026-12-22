@@ -228,7 +228,8 @@ def combine_daily_summary_content(content, next_actions, project_suggestion=""):
     if project_suggestion:
         sections.append("建议：" + project_suggestion)
     sections.append(content)
-    return "\n".join(sections)[:2000]
+    combined="\n".join(sections)
+    return content if len(combined)>2000 else combined
 
 
 def generate_project_next_action(task_management, configuration, summary_date=None):
@@ -289,3 +290,39 @@ def generate_daily_summary(task_management, summary_date, now):
             continue
     task_management.mark_summary_pending(summary_date)
     return None
+
+
+def advice(tm,scope,ident,model_id,now):
+    """Read-only, explicitly requested advice with independently computed facts."""
+    if not model_id:raise AIModelError('Select a model')
+    day=now.date().isoformat()
+    with tm.lock:
+        config=tm.get_ai_model(model_id)
+        if not config:raise AIModelError('Select a model')
+        if scope=='plan' and ident is None:
+            plan=tm.data['daily_plans'].get(day,{})
+            totals=tm.workload(day)
+            basis=[f"可用 {totals['capacity'] or '未设'} 分钟，预计 {totals['estimate'] or '未登记'} 分钟",
+                   '超量，请本人取舍' if totals['over'] else '按已登记估时核对容量']
+            for i in plan.get('task_ids',[]):
+                t=tm.get_task(i)
+                goals='、'.join(g['title'] for g in tm.priority_goals(i,day))
+                basis.append(f"{t['title']} · {t.get('estimate_minutes') or '未估算'} 分钟 · 目标 {goals or '无'} · 象限 {tm.get_task_priority(t,now)['quadrant']}")
+            for i in plan.get('manually_removed_task_ids',[]):
+                basis.append('本人已移出，请勿建议加回 · '+tm.get_task(i)['title'])
+        elif scope=='project' and type(ident)is int and ident>0:
+            p=tm.get_project(ident)
+            if p.get('deleted_at'):raise ValueError()
+            from .project_tree import resolve
+            basis=[f"{p['title']} · 计划结束 {p.get('planned_end') or '未设'}"]
+            for i in sorted(resolve(tm.data,[ident],[])[1]):
+                t=tm.get_task(i)
+                basis.append(f"#{i} {t['title']} · {t['status']} · 到期 {t.get('due_at') or '未设'}")
+                for change in t.get('postponements',[]):
+                    basis.append(f"#{i} {change['at'][:10]} 延期 · {change['old_plan'] or '未设'} → {change['planned_date']}")
+        else:raise ValueError()
+    data=dict(scope=scope,date=day,basis=basis)
+    prompt='请依据事实用中文给出简短建议。说明目标、容量、优先级或项目延期依据。不得改变本人选择或建议加回已移出任务。仅输出文本。'
+    content=request_model_content(config,'work_advice',data,prompt)
+    if not isinstance(content,str) or not content.strip() or len(content)>2000:raise AIModelError('Invalid advice')
+    return dict(content=content.strip(),basis=basis)

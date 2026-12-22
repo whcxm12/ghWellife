@@ -12,6 +12,7 @@ export interface Rule {
 export interface SavedFilter {id:number;name:string;query:Record<string,string>}
 export interface RemovedProject {converted_to_task?:number;id:number;deleted_at:string;grouped:boolean;title:string;parent_project_id:number|null}
 export interface Workspace {
+ settings:import('./preferences').Preferences;advisors:import('./preferences').Advisor[]
  corrections:Correction[]
  work_version:string;removed_rules:{id:number;title:string;deleted_at:string;rule_version:string}[]
  removed_goals:{id:number;title:string;deleted_at:string}[]

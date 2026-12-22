@@ -826,7 +826,7 @@ class TaskManagement(TaskTags, TaskLifecycle, TaskFilters, Effort, Ideas, TaskBu
             if due_time < current_time:
                 urgent = True
                 reasons.append("任务已逾期，判定为紧急。")
-            elif due_time - current_time <= timedelta(hours=threshold):
+            elif (due_time - current_time).total_seconds() <= threshold*3600:
                 urgent = True
                 reasons.append(f"任务进入 {threshold} 小时临近到期阈值，判定为紧急。")
         if not urgent:

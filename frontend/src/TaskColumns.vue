@@ -5,16 +5,15 @@ import type {Workspace} from './tasks-workspace'
 const props=defineProps<{data:Workspace;rows:Task[]}>()
 defineEmits<{open:[task:Task];toggle:[task:Task];detail:[task:Task]}>()
 const picked=defineModel<number[]>('picked',{required:true})
-const labels:Record<string,string>={tags:'任务标签',owner:'所属项目',goal:'关联目标',status:'状态',priority:'象限',
- plan:'计划执行日',due:'到期时间',late:'逾期天数',description:'说明',linked:'关联项目',weight:'权重',entry:'来源',created:'创建时间',completed:'实际完成时间',next:'下一步'}
+import {columnNames as labels} from './preferences'
 const keys=Object.keys(labels),defaults=()=>keys.slice(0,8)
-const storage='task-table-v1'
+const storage='task-table-v1'+(props.data.settings.edits.list?'-'+props.data.settings.edits.list:'')
 function read(){
  try{
   const saved=JSON.parse(localStorage.getItem(storage)||'null')
   if(Array.isArray(saved)&&saved.every(k=>keys.includes(k)))return [...new Set<string>(saved)]
  }catch{ /* storage unavailable */ }
- return defaults()
+ return props.data.settings.areas.list.columns.slice()
 }
 const visible=ref(read()),error=ref('')
 watch(visible,value=>{

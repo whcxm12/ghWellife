@@ -111,7 +111,7 @@ function syncPeriod(){
 watch(()=>route.fullPath,syncPeriod)
 async function loadWorkspace(){
  loading.value=true;error.value=''
- try{await refresh();syncPeriod();ai.value.period=data.value!.periods.current_week}
+ try{await refresh();kind.value=data.value?.goal_defaults?.kind||kind.value;syncPeriod();ai.value.period=data.value!.periods.current_week}
  catch(e){error.value=(e as Error).message}
  finally{loading.value=false}
 }
@@ -176,6 +176,7 @@ onMounted(loadWorkspace)
  </template>
  <GoalWork :data="data" :csrf="csrf" v-model="work"/>
  </fieldset><a-button html-type="submit" type="primary" :loading="busy">{{verifying?'核实保存结果':'保存目标'}}</a-button><a-button :disabled="busy||verifying" @click="closeCreate">取消</a-button></form></a-drawer>
+ <a-alert v-if="data.goal_defaults?.remind&&data.goals.some(g=>!g.cancelled_at&&g.end===data?.periods.current_day)" type="warning">今日到期目标 · {{data.goals.filter(g=>!g.cancelled_at&&g.end===data?.periods.current_day).map(g=>g.title).join('、')}}</a-alert>
  <GoalList v-model:kind="kind" v-model:day="day" :today="data.periods.current_day" :goals="data.goals"/>
  <section class="panel"><h2>AI 目标草稿</h2><p class="muted">目标建议发送任务名称、状态、项目名称和周期。想法转化只发送所选想法和指导。备注和附件仅在主动勾选后发送。</p><form @submit.prevent="generate"><label for="draft-model">目标草稿模型</label><a-select id="draft-model" aria-label="目标草稿模型" v-model="ai.model_id" :options="data.models.map(m=>({value:String(m.id),label:m.name}))"/>
  <label>建议类型<select v-model="ai.mode" @change="ai.source=0">

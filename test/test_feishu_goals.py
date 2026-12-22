@@ -157,7 +157,9 @@ class GoalWebTests(unittest.TestCase):
                 self.assertEqual(post('goals/undo',event_id=event['id'])[0],200)
                 self.assertFalse(request('goals')[1]['goals'][1]['achieved'])
                 self.assertEqual(post('summary/save',date='2026-12-12',content='First')[0],200)
-                self.assertEqual(post('summary/save',date='2026-12-12',content='Second')[0],200)
+                self.assertEqual(post('summary/save',date='2026-12-12',content='Second')[0],409)
+                version=request('summary?date=2026-12-12')[1]['version']
+                self.assertEqual(post('summary/save',date='2026-12-12',content='Second',summary_version=version)[0],200)
                 summary=request('summary?date=2026-12-12')[1]
                 self.assertEqual(summary['state']['source'],'manual')
                 self.assertEqual(post('goals/undo',event_id=summary['audit_events'][-1]['id'])[0],200)

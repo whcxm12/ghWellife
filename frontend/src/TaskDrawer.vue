@@ -12,7 +12,7 @@ import {request,RequestError} from './api'
 import {basePath} from './main'
 import {type Task,type Project,duration,sourceLabel,statusLabel} from './tasks'
 const route=useRoute()
-const props=defineProps<{tags:import('./tasks').Tag[];create?:string;allowComplete?:boolean;goals:Record<number,string>;context?:number;idea?:{id:number;text:string};date?:string;task:Task|null;projects:Project[];csrf:string;loading:boolean;loadError:string}>()
+const props=defineProps<{defaults?:import('./preferences').TaskDefaults;tags:import('./tasks').Tag[];create?:string;allowComplete?:boolean;goals:Record<number,string>;context?:number;idea?:{id:number;text:string};date?:string;task:Task|null;projects:Project[];csrf:string;loading:boolean;loadError:string}>()
 const emit=defineEmits<{complete:[];draft:[row:ReturnType<typeof editFields>];close:[];saved:[message:string];refresh:[];denied:[message:string]}>()
 const editing=ref(false),busy=ref(false),error=ref(''),saved=ref('')
 const stale=computed(()=>props.loading||!!props.loadError)
@@ -62,8 +62,8 @@ function decision(){
  return {day_operation:target.value?'target':'join',day_choice:dayChoice.value}
 }
 function blank(project_id:number|null=null){
- return {goal_ids:[] as number[],estimate_minutes:null as number|null,tag_ids:[] as number[],title:props.idea?.text.slice(0,500)||'',description:(props.idea?.text.length||0)>500?props.idea!.text:'',project_id,planned_date:props.create==='today'?props.date||'':'',due_at:'',
-  weight:1,value_basis:'',immediate_response:false,next_action:''}
+ return {goal_ids:[] as number[],estimate_minutes:props.defaults?.estimate??null as number|null,tag_ids:[] as number[],title:props.idea?.text.slice(0,500)||'',description:(props.idea?.text.length||0)>500?props.idea!.text:'',project_id,planned_date:props.create==='today'?props.date||'':'',due_at:props.date&&props.defaults?.due?props.date+'T'+props.defaults.due:'',
+  weight:props.defaults?.weight??1,value_basis:'',immediate_response:false,next_action:''}
 }
 const counted=ref(false),linkWeight=ref('')
 const linked=computed(()=>props.create==='project'&&form.value.project_id!==props.context)

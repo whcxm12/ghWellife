@@ -39,7 +39,7 @@ function toggle(id:string){
    <a-button @click="w.new_projects.push('')">从目标新建项目</a-button>
   </div>
   <p v-if="error" role="alert">{{error}}</p>
-  <TaskDrawer v-if="workspace" :goals="Object.fromEntries(Object.entries(workspace.goal_names).filter(([id])=>Number(id)!==goal))"
+  <TaskDrawer :defaults="workspace.settings.areas.task" :date="workspace.date" v-if="workspace" :goals="Object.fromEntries(Object.entries(workspace.goal_names).filter(([id])=>Number(id)!==goal))"
    :tags="workspace.tags" :projects="workspace.projects" :csrf="csrf" :create="editing?'draft':''"
    :task="null" :loading="false" load-error="" @draft="row=>w.new_tasks.push(row)" @close="editing=false"/>
   <div v-for="(row,i) in w.new_tasks" :key="'t'+i">新任务 · {{row.title}} · {{row.project_id?'保留原归属':'无原归属'}}

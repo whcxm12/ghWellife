@@ -14,7 +14,7 @@ const labels:Record<string,string>={title:'名称',description:'说明',project_
 const form=ref({limit_backlog:!!r?.limit_backlog,title:r?.title||'',frequency:r?.frequency||'weekly',weekdays:r?.weekdays.slice()||[],
  origin:r?.origin||props.today,annual:r?.annual||'01-01',month_days:r?.month_days.length?r.month_days.slice():[Number(r?.day_of_month||10)],
  start_date:r?r.start_date:props.today,end_date:r?.end_date||'',
- due_time:r?.due_time||'18:00',lead_days:String(r?.lead_days||0),day_of_month:String(r?.day_of_month||10),
+ due_time:r?.due_time||props.data.settings.areas.rule.time,lead_days:String(r?.lead_days??props.data.settings.areas.rule.lead),day_of_month:String(r?.day_of_month||10),
  first_due_date:r?.first_due_date||props.today,interval_days:String(r?.interval_days||14)})
 const payload=computed(()=>({...form.value,template:template.value,sync:sync.value,...(r?{id:r.id,rule_version:r.rule_version}:{}),lead_days:String(form.value.lead_days),
  day_of_month:String(form.value.day_of_month),interval_days:String(form.value.interval_days)}))

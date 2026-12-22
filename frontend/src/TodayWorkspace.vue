@@ -9,6 +9,7 @@ import {type TaskData,type Task,statusLabel} from './tasks'
 import {useReceipt} from './use-receipt'
 import WorkloadPanel from './WorkloadPanel.vue'
 import PlanHistory from './PlanHistory.vue'
+import WorkAdvice from './WorkAdvice.vue'
 import TaskDrawer from './TaskDrawer.vue'
 import {IconCheckCircle,IconStar,IconCalendar,IconRight,IconCheckSquare,IconCheck} from '@arco-design/web-vue/es/icon'
 const props=defineProps<{csrf:string;overview?:boolean}>()
@@ -182,6 +183,7 @@ function choose(value:'all'|'done'|'rocks'|'yesterday'){filter.value=value
  </div>
  <router-link v-if="overview" class="work-link" to="/daily-plan/">今日预计 {{data.workload.estimate??'—'}} 分钟 · 实际投入 {{data.workload.actual??'—'}} 分钟 ›</router-link>
  <WorkloadPanel v-else :value="data.workload"/>
+ <WorkAdvice :key="data.date" :models="data.advisors" :csrf="csrf"/>
  <div v-if="filter!=='all'" class="filter-banner" role="status">正在查看：{{filter==='done'?'今日已完成':filter==='yesterday'?'昨日未完成':'今日大石头'}} · {{results.length}} 项<a-button size="small" @click="choose('all')">清除筛选</a-button></div>
  <a-alert v-if="!data.plan" type="info">
   今天还没有计划。计划于北京时间 {{data.settings.generation_time}} 自动生成。
@@ -254,7 +256,7 @@ function choose(value:'all'|'done'|'rocks'|'yesterday'){filter.value=value
   <a-alert v-if="settingsError" type="error" role="alert">{{settingsError}}</a-alert><form class="task-edit" @submit.prevent="saveSettings"><label for="plan-limit">每日件数上限</label><input id="plan-limit" v-model="settings.daily_plan_limit" type="number" required :disabled="busy"/><label for="rock-limit">大石头件数上限</label><input id="rock-limit" v-model="settings.big_rock_limit" type="number" required :disabled="busy"/><label for="daily-minutes">每日可用分钟（可留空）</label><input id="daily-minutes" v-model="settings.capacity" type="number" min="1" max="1440"/><label for="plan-time">每日生成时点（北京时间）</label><input id="plan-time" v-model="settings.generation_time" type="time" required :disabled="busy"/><p class="muted">已有计划保留手动调整，新计划使用新设置。</p><div class="drawer-actions"><a-button :disabled="busy" @click="settingsOpen=false">取消设置</a-button><a-button type="primary" html-type="submit" :loading="busy">保存今日计划设置</a-button></div></form>
  </a-modal>
  <PlanHistory v-if="historyDate!==null" :date="historyDate" @close="closeHistory" @denied="deny"/>
- <TaskDrawer :goals="data.goal_names" :tags="data.tags" :create="creating?'today':''" :date="data.date" :task="activeTask" :projects="data.projects" :csrf="props.csrf" :loading="loading" :load-error="error"
+ <TaskDrawer :defaults="data.task_defaults" :goals="data.goal_names" :tags="data.tags" :create="creating?'today':''" :date="data.date" :task="activeTask" :projects="data.projects" :csrf="props.csrf" :loading="loading" :load-error="error"
    @close="selected=null;creating=false" @saved="saved" @refresh="refresh" @denied="deny"/>
  </template>
 </template>

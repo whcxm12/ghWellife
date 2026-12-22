@@ -71,6 +71,8 @@
 |AC-65|P06|R3 R7|TM34|计划内外执行、旧稿、两千字及切日保护|task_assistance.writing test_task_assistance.test_summary test_task_assistance.test_statistics test_task_assistance.test_progress_changes|
 |AC-66|P05|R3 R7|TM37|五周期建议、目标分解、想法转化和整组复核|task_assistance.proposal test_task_assistance.test_proposal|
 |AC-67|P04.2|R3 R7|TM39|飞书隔离命令、回执重放和登录回跳|task_assistance.bridge test_task_assistance.test_bridge test_feishu_tasks.test_original_workspace_actions_and_plan_fields_share_domain_results|
+|AC-68|P04.6|R3 R7|TM35|八区参数、修改与恢复预览及新建时读取|task_preferences.settings test_task_preferences.test_preferences task_extensions.tags|
+|AC-69|P03 P06|R3 R7|TM38|可核对依据的建议、草稿冲突及模型不可用|task_preferences.advice test_task_preferences.test_advice test_task_preferences.test_offline|
 
 ## 使用边界
 
