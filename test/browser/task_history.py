@@ -14,7 +14,7 @@ def history(page,base,width):
     page.get_by_label('本次投入分钟').fill('15')
     page.once('dialog',lambda d:d.dismiss())
     button(page,'登记投入').click()
-    expect(page.locator('#content')).to_contain_text('已取消')
+    expect(page.locator('#content')).to_contain_text('已取消，本次未保存。')
     assert not read(page,base)['tasks'][0]['effort']
     page.once('dialog',lambda d:d.accept())
     button(page,'登记投入').click()
