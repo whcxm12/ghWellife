@@ -74,6 +74,7 @@
 |AC-68|P04.6|R3 R7|TM35|八区参数、修改与恢复预览及新建时读取|task_preferences.settings test_task_preferences.test_preferences task_extensions.tags|
 |AC-69|P03 P06|R3 R7|TM38|可核对依据的建议、草稿冲突及模型不可用|task_preferences.advice test_task_preferences.test_advice test_task_preferences.test_offline|
 |AC-70|P04.1 P05 P06|R3 R7|TM40|五周期指标读写、草稿保护、确认重放及更正链接|task_outcomes.web_readback test_feishu_outcomes.test_guard test_feishu_outcomes.test_history test_feishu_outcomes.test_periods test_feishu_outcomes.test_summary|
+|AC-71|P15|R1 R2 R3 R7|01 07|手册登录恢复、九栏定位、搜索展开、打印全册、保留原页筛选与四档布局|task_help.check_manual|
 
 ## 使用边界
 

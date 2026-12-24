@@ -14,6 +14,8 @@ import {createWorkbookDraft,createQuoteSession} from './stock-workbook-draft'
 import StockWorkspace from './StockWorkspace.vue'
 import SummariesWorkspace from './SummariesWorkspace.vue'
 import TasksWorkspace from './TasksWorkspace.vue'
+import TaskHelp from './help/TaskHelp.vue'
+import { chapterFor } from './help/chapters'
 import TodayWorkspace from './TodayWorkspace.vue'
 import { pageRoute } from './module-pages'
 
@@ -84,6 +86,7 @@ const password = ref('')
 
 const isTasks = computed(() => /^\/(?:tasks(?:\/(?:\d+|recycle|settings))?|projects(?:\/\d+)?|maintenance-rules(?:\/\d+)?|ideas(?:\/\d+\/new-project)?)\/$/.test(route.path))
 const current = computed(() => {
+  if (route.path === '/help/tasks/') return 'help'
   if (isTasks.value) return 'tasks'
   if (/^\/goals(?:\/(?:\d+|draft|day|week|month))?\/$/.test(route.path)) return 'goals'
   if (/^\/summaries(?:\/\d{4}-\d{2}-\d{2})?\/$/.test(route.path)) return 'summaries'
@@ -99,7 +102,7 @@ watch([current,()=>session.value?.authenticated],([section,signedIn])=>{
   else if(section==='stock')stockExpanded.value=true
 },{immediate:true})
 const sectionLabel: Record<string, string> = {
-  tasks: '任务列表', goals: '目标管理', summaries: '每日总结',
+  help: '任务管理操作手册', tasks: '任务列表', goals: '目标管理', summaries: '每日总结',
   daily_plan: '今日计划', settings: '模型设置', dashboard: '总驾驶舱', stock: '个人炒股系统', module: '业务模块',
 }
 const activeItem = computed(() => {
@@ -243,6 +246,7 @@ onUnmounted(() => {
         <template #icon><IconMenuUnfold v-if="collapsed"/><IconMenuFold v-else/></template>
       </a-button>
       <span class="topbar-caption">个人事务工作台</span>
+      <router-link class="help-link" :to="{path:'/help/tasks/',query:{section:chapterFor(route.path).id}}" target="_blank" rel="noopener" title="在新标签页打开任务管理操作手册" aria-label="帮助（新标签页打开任务管理操作手册）">帮助</router-link>
       <a-button :loading="busy" @click="logout">退出</a-button>
     </header>
     <button v-if="menuOpen" class="menu-backdrop" aria-label="关闭菜单" @click="closeMenu"></button>
@@ -281,6 +285,8 @@ onUnmounted(() => {
         <template v-if="route.path.startsWith('/stock/positions/') && route.path!=='/stock/positions/'"><IconRight/>个股详情</template>
       </nav>
       <FrontendResult v-if="forbidden" :status="403" retry @retry="forbidden=false"/>
+      <TaskHelp v-else-if="current === 'help'" :section="String(route.query.section ?? '')"
+                @select="section => router.replace({path:route.path,query:{section}})"/>
       <DashboardQueues v-else-if="(isTasks||current==='goals')&&['focus','late','soon','pending','ideas','carry'].includes(String(route.query.queue))" :key="route.fullPath"/>
       <TasksWorkspace v-else-if="isTasks" :csrf="session.csrf_token"/>
       <GoalsWorkspace v-else-if="current === 'goals'" :csrf="session.csrf_token"/>
@@ -293,3 +299,17 @@ onUnmounted(() => {
     </main>
   </div>
 </template>
+
+<style scoped>
+.help-link{display:inline-flex;align-items:center;justify-content:center;min-height:40px;min-width:40px;color:#6041cd;font-weight:500}
+.help-link:hover{text-decoration:underline}
+@media(max-width:768px){
+  .help-link{margin-left:auto}
+  .topbar .help-link + .arco-btn{margin-left:0}
+}
+@media(max-width:370px){
+  .topbar{padding:0 8px;gap:6px}
+  .topbar .brand{gap:5px;font-size:14px}
+  .topbar .arco-btn{padding:0 9px}
+}
+</style>

@@ -22,8 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / 'docs/quality-matrix.md'
 BROWSER = ROOT / 'test/browser'
 SUITES = ('workbench', 'authentication', 'recovery', 'permissions', 'network_failures',
-          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch', 'task_extensions', 'task_workflows', 'task_planning', 'task_recovery', 'task_cycle', 'task_history', 'task_ledger', 'task_assistance', 'task_preferences', 'task_outcomes')
+          'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch', 'task_extensions', 'task_workflows', 'task_planning', 'task_recovery', 'task_cycle', 'task_history', 'task_ledger', 'task_assistance', 'task_preferences', 'task_outcomes', 'task_help')
 VARIANTS = {
+    'task_help.check_manual': ['1440', '768', '390', '320'],
     'task_assistance.bridge': ['1440', '768', '390', '320'],
     'task_assistance.overview': ['1440', '768', '390', '320'],
     'task_assistance.writing': ['1440', '768', '390', '320'],
@@ -98,7 +99,7 @@ def matrix():
     srs, = ROOT.glob('docs/01-*/*SRS*md')
     section = srs.read_text(encoding='utf8').split('### 3.3 ', 1)[-1].split('### 3.4 ', 1)[0]
     links = re.findall(r'^\|(P[^|]+)\|[^|]+\|[^|]+\|([^|]+)\|', section, re.M)
-    page_ids = {f'P{i:02}' for i in range(1, 15) if i != 4} | {f'P04.{i}' for i in range(1, 7)}
+    page_ids = {f'P{i:02}' for i in range(1, 16) if i != 4} | {f'P04.{i}' for i in range(1, 7)}
     if {p for p, _ in links} != page_ids or len(links) != len(page_ids):
         raise ValueError('SRS must enumerate all pages including P04.1 through P04.6')
     if any(not re.fullmatch(r'R[1-7](、R[1-7])*', rules) for _, rules in links):
