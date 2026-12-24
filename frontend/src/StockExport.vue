@@ -22,6 +22,7 @@ const view=ref<View|null>(null),error=ref(''),message=ref(''),busy=ref(false),lo
 const custom=reactive<Filters>({stock:'',start:'',end:'',kind:''})
 const options=[['','全部类型'],['funding','资金流水'],['deposit','仅转入'],['withdrawal','仅转出'],['equity','全部股息与红股'],['trade','股票成交'],['dividend','股息入账'],['tax','实际后扣税'],['bonus','红股入账'],['repo','通用回购逆回购'],['daily_bar','日K行情'],['buy','仅买入'],['sell','仅卖出']]
 const optionsForPage=computed(()=>{
+ if(props.group==='position')return [['position','全部成交与权益'],...options.filter(([key])=>['trade','buy','sell','equity','dividend','tax','bonus'].includes(key))]
  const groups:Record<string,string[]>={trade:['trade','buy','sell'],funding:['funding','deposit','withdrawal'],equity:['equity','dividend','tax','bonus'],repo:['repo']}
  return props.group?options.filter(o=>groups[props.group!]?.includes(o[0])):options
 })
@@ -46,7 +47,7 @@ async function download(filters:Filters){if(busy.value)return;busy.value=true;er
 <a-button @click="resetFilters">重置筛选</a-button>
 </div>
 <div class="result-tools">
-<p v-if="loading" role="status">正在读取筛选结果…</p><template v-if="view"><p>当前结果：{{view.records.length}} 条业务记录，{{view.daily_bars.length}} 条行情。区间股票盈亏：¥{{view.profit.profit??'估值不完整'}}</p><p v-if="management">{{view.profit.explanation}}</p><p v-if="!view.records.length&&!view.daily_bars.length">当前没有匹配记录。仍可下载含条件、表头与区间说明的工作簿。</p><details v-if="management"><summary>查看计算说明与价格日期</summary><p>{{view.formula}}</p><p>{{view.notes}}</p><article v-for="r in view.contributions" :key="r.record_id"><p>#{{r.record_id}}：{{r.explanation}}</p><p>期初：{{r.opening_prices_text}}</p><p>期末：{{r.closing_prices_text}}</p></article></details></template>
+<p v-if="loading" role="status">正在读取筛选结果…</p><template v-if="view"><p>当前结果：{{view.records.length}} 条业务记录<span v-if="management">，{{view.daily_bars.length}} 条行情</span>。区间股票盈亏：¥{{view.profit.profit??'估值不完整'}}</p><p v-if="management">{{view.profit.explanation}}</p><p v-if="!view.records.length&&!view.daily_bars.length">当前没有匹配记录。仍可下载含条件、表头与区间说明的工作簿。</p><details v-if="management"><summary>查看计算说明与价格日期</summary><p>{{view.formula}}</p><p>{{view.notes}}</p><article v-for="r in view.contributions" :key="r.record_id"><p>#{{r.record_id}}：{{r.explanation}}</p><p>期初：{{r.opening_prices_text}}</p><p>期末：{{r.closing_prices_text}}</p></article></details></template>
 <a-button :disabled="!view||loading||stale" :loading="busy" @click="download(current)">导出当前筛选结果</a-button></div>
 <details v-if="management"><summary>指定另一组范围导出</summary><form @submit.prevent="download(custom)" class="filters">
 <label for="export-custom-stock">指定股票<a-select id="export-custom-stock" v-model="custom.stock"><a-option value="">全部股票</a-option><a-option v-for="s in stocks" :key="s.exchange+s.code" :value="s.exchange+s.code">{{s.name||s.code}} · {{s.exchange}} {{s.code}}</a-option></a-select></label>

@@ -177,8 +177,15 @@ def check_dashboard_payload(stock):
     payload = loading.value.json()
     assert payload['daily_bars'] == [] and payload['audit'] == []
     assert payload['market_value'] == stock.ledger.snapshot()['market_value']
-    page.goto(stock.base + 'app/stock/positions/SH600001/?cutoff=2025-03-31')
-    expect(page.get_by_role('img', name='日K及成交量图')).to_be_visible()
+    with page.expect_response('**/api/stock?cutoff=2025-03-31') as detail, page.expect_response('**/api/stock/export-view?*') as filtered:
+        page.goto(stock.base + 'app/stock/positions/SH600001/?cutoff=2025-03-31')
+    expect(page.locator('.stock-content')).to_contain_text('价格日期 2025-03-31')
+    expect(page.get_by_role('img', name='日K及成交量图')).to_have_count(0)
+    expect(page.get_by_text('查看实际行情数据', exact=True)).to_have_count(0)
+    assert detail.value.request.headers['x-stock-view'] == 'workspace'
+    assert detail.value.json()['daily_bars'] == filtered.value.json()['daily_bars'] == []
+    expect(page.locator('.stock-record').first).to_be_visible()
+    expect(stock.button('所有周期')).to_be_visible()
 
 
 def check_navigation(stock):

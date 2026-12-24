@@ -7,7 +7,8 @@ from .xlsx import workbook
 KINDS = {'deposit':'转入','withdrawal':'转出','buy':'买入','sell':'卖出',
          'dividend':'股息入账','dividend_tax':'实际后扣税','bonus_shares':'红股入账',
          'repo':'逆回购成交','repo_return':'到期回款','daily_bar':'日K行情'}
-GROUPS = {'funding':('deposit','withdrawal'), 'equity':('dividend','dividend_tax','bonus_shares'), 'trade':('buy','sell'),
+GROUPS = {'position':('buy','sell','dividend','dividend_tax','bonus_shares'),
+          'funding':('deposit','withdrawal'), 'equity':('dividend','dividend_tax','bonus_shares'), 'trade':('buy','sell'),
           'dividend':('dividend',),'tax':('dividend_tax',),'bonus':('bonus_shares',),
           'repo':('repo','repo_return'),'daily_bar':('daily_bar',)}
 FIELDS = [('id','记录号'),('kind_label','记录类型'),('exchange','交易所'),('code','股票代码'),

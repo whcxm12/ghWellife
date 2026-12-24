@@ -13,7 +13,7 @@ import StockCash from './StockCash.vue'
 import StockProfit from './StockProfit.vue'
 import StockPosition from './StockPosition.vue'
 import StockQuoteImport from './StockQuoteImport.vue'
-import StockMarket from './StockMarket.vue'
+import StockWatchlist from './StockWatchlist.vue'
 import StockRecords from './StockRecords.vue'
 import StockRecordForm from './StockRecordForm.vue'
 import StockExport from './StockExport.vue'
@@ -63,10 +63,10 @@ defineExpose({canLeave})
 const filtered=ref<RecordItem[]|null>(null)
 const positionTab=computed(()=>tab.value==='watch'?'watch':'held')
 const fundsTab=computed(()=>['repo','equity','cash'].includes(tab.value)?tab.value:'funding')
-const group=computed(()=>page.value==='trades'?'trade':page.value==='funds'?fundsTab.value:undefined)
+const group=computed(()=>page.value==='detail'?'position':page.value==='trades'?'trade':page.value==='funds'?fundsTab.value:undefined)
 const formKinds=computed(()=>page.value!=='funds'?['buy','sell']:fundsTab.value==='equity'?['dividend','dividend_tax','bonus_shares']:['deposit','withdrawal'])
 const stock=computed(()=>state.value?.stocks.find(s=>s.exchange+s.code===symbolKey.value))
-const symbol=computed(()=>stock.value||state.value?.watchlist.find(s=>s.exchange+s.code===symbolKey.value)||state.value?.daily_bars.find(s=>s.exchange+s.code===symbolKey.value)
+const symbol=computed(()=>stock.value||state.value?.watchlist.find(s=>s.exchange+s.code===symbolKey.value)
  || (page.value==='detail'?{exchange:symbolKey.value.slice(0,2),code:symbolKey.value.slice(2),name:''}:undefined))
 const selected=computed(()=>{
  const snapshot=state.value?.records.find(r=>r.id===selectedId.value)
@@ -80,7 +80,6 @@ const receiptId=stockQuery('receipt')
 const failedReceipts=ref(new Set<string>())
 const receiptError=computed(()=>failedReceipts.value.has(receiptId.value))
 const ledgerView=computed(()=>{
- if(page.value==='detail' && /^(SH|SZ|BJ)\d{6}$/.test(symbolKey.value))return symbolKey.value
  if(page.value==='data')return route.query.view==='audit'&&!receiptId.value?'audit':'receipts'
  return 'workspace'
 })
@@ -261,12 +260,9 @@ function begin(){editing.value=true;message.value=''}
         <p v-if="!state.watchlist.length">暂无自选股。</p>
         <router-link class="position-row" v-for="s in state.watchlist" :key="s.exchange+s.code" :to="positionPath(s.exchange+s.code)"><strong>{{s.name||s.code}}</strong><span>{{s.exchange}} {{s.code}} · {{s.quantity}} 股</span></router-link>
       </a-card>
-      <StockMarket v-if="positionTab==='watch'" mode="watch" :csrf="csrf" :bars="[]" stock-key="" @saved="refresh"/>
+      <StockWatchlist v-if="positionTab==='watch'" :csrf="csrf" @saved="refresh"/>
     </template>
-    <template v-if="page==='detail'">
-      <StockPosition :stock="stock"/>
-      <StockMarket mode="chart" :csrf="csrf" :bars="state.daily_bars" :stock-key="symbolKey" @correct="correct($event,'daily_bar')"/>
-    </template>
+    <StockPosition v-if="page==='detail'" :stock="stock"/>
     <template v-if="page==='funds'">
       <div class="actions category-switch" role="group" aria-label="资金分类"><a-button v-for="[key,label] in [['cash','现金收支明细'],['funding','转入转出'],['equity','股息与红股'],['repo','逆回购']]" :key="key" :aria-pressed="fundsTab===key" :type="fundsTab===key?'primary':'text'" @click="changeTab(key)">{{label}}</a-button></div>
       <p>账面可用资金 <strong>¥{{state.cash}}</strong></p>
