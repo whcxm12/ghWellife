@@ -73,6 +73,10 @@ async function transport(base:string,path:string,options:RequestInit={},binary=f
 export async function request<T>(base:string,path:string,data?:Record<string,unknown>):Promise<T> {
  return transport(base,path,{headers:data?{'Content-Type':'application/json'}:{},method:data?'POST':'GET',body:data?JSON.stringify(data):undefined})
 }
+export function readStock<T>(base:string,cutoff:string,view:string):Promise<T>{
+ const path='stock'+(cutoff?'?cutoff='+encodeURIComponent(cutoff):'')
+ return transport(base,path,{method:'GET',headers:{'X-Stock-View':view}})
+}
 /** Upload a workbook for preview without changing the ledger. */
 export async function uploadWorkbook<T>(base:string,path:string,file:File,csrf:string):Promise<T> {
  if(file.size>4*1024*1024)throw new Error('工作簿不得超过4MB。')

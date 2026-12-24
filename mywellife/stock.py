@@ -416,12 +416,15 @@ class StockLedger(StockTransactionMixin, StockImportMixin, StockHistoryMixin, St
                 entitlement['record_ids'].append(record['id'])
         return Decimal(0)
 
-    def snapshot(self, cutoff=None):
+    def snapshot(self, cutoff=None, *, view='full'):
+        """Keep full history for existing callers. Web views opt into bounded quote reads."""
         cutoff = self._day(cutoff) if cutoff is not None else datetime.now(BEIJING).date().isoformat()
         with self.connect() as connection:
             state = self._state([r for r in self._records(connection) if r['occurred_at'][:10] <= cutoff])
-            self._value_market(connection, state, cutoff)
-            state['audit'] = list(self._audit_events(connection))
+            self._value_market(connection, state, cutoff, view)
+            state['audit'] = []
+            if view in ('full', 'audit', 'receipts'):
+                state['audit'] = list(self._audit_events(connection, receipts_only=view == 'receipts'))
             return state
 
 
@@ -453,7 +456,7 @@ class StockModule:
         return None
 
     def get_dashboard_sections(self, now):
-        return self.dashboard_from_snapshot(self.ledger.snapshot())
+        return self.dashboard_from_snapshot(self.ledger.snapshot(view='workspace'))
 
     @staticmethod
     def dashboard_from_snapshot(state):

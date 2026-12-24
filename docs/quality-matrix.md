@@ -76,6 +76,7 @@
 |AC-70|P04.1 P05 P06|R3 R7|TM40|五周期指标读写、草稿保护、确认重放及更正链接|task_outcomes.web_readback test_feishu_outcomes.test_guard test_feishu_outcomes.test_history test_feishu_outcomes.test_periods test_feishu_outcomes.test_summary|
 |AC-71|P15|R1 R2 R3 R7|01 07|手册登录恢复、九栏定位、搜索展开、打印全册、保留原页筛选与四档布局|task_help.check_manual|
 |AC-72|P15|R1 R5 R6|01 05 07|股票手册六栏及个股定位、搜索、打印、切换手册、无效章节回退和四档布局|task_help.check_stock_manual|
+|AC-73|P08 P09|R5|05|驾驶舱首屏不传日 K 与审计明细，个股按估值日展示最近有效行情，更正、作废与恢复后估值一致|test_stock_market.test_workspace_prices_follow_revisions_without_sending_history stock_navigation.check_dashboard_payload|
 
 ## 使用边界
 

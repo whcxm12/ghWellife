@@ -26,7 +26,8 @@ class StockReportingMixin:
             start, end = date.fromisoformat(self._day(requested_start)), date.fromisoformat(self._day(requested_end))
             if start > end or start.year < 2: raise ValueError('起止日期范围无效。')
         opening_day = (start - timedelta(days=1)).isoformat()
-        before, after = self.snapshot(opening_day), self.snapshot(end.isoformat())
+        before = self.snapshot(opening_day, view='workspace')
+        after = self.snapshot(end.isoformat(), view='workspace')
         fields = ('realized', 'opening_unrealized', 'closing_unrealized', 'net_dividend')
         def row(**identity):
             return dict(**identity, **{f: Decimal(0) for f in fields}, opening_prices=[], closing_prices=[], missing_prices=[])

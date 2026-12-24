@@ -47,7 +47,7 @@ def web_dashboard(modules, tm, stock, now):
              'progress': tm.get_dashboard_goal_status(g,periods['current_day'])}
             for g in tm.list_goals() if g['period_type'] in ('day','week','month') and not g.get('cancelled_at') and g['period'] == periods['current_' + g['period_type']]
         ]
-    state = stock.ledger.snapshot()
+    state = stock.ledger.snapshot(view='workspace')
     stock_sections = sections_view(stock.dashboard_from_snapshot(state))
     others = dashboard_sections([m for m in modules if m is not tm and m is not stock], tm, now)
     portfolio = {key: state[key] for key in (

@@ -52,7 +52,7 @@ class StockExportMixin:
             end = min(end, self._day(filters['cutoff']))
         start = self._day(filters.get('start') or '1900-01-01')
         if start>end or start<'0002-01-01': raise ValueError('开始日期不能晚于结束日期。')
-        state=self.snapshot(end)
+        state=self.snapshot(end, view='full' if 'daily_bar' in kinds and not cycle else 'workspace')
         def belongs(r):
             return (not stock or r.get('exchange','')+r.get('code','')==stock) and (cycle is None or r.get('cycle_id')==cycle or cycle in r.get('entitlement_cycle_ids',[]))
         raw=[r for r in state['records'] if belongs(r) and r['kind'] in kinds and start<=r['occurred_at'][:10]<=end]

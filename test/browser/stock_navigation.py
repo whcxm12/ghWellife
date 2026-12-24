@@ -167,10 +167,25 @@ def check_cutoff_history(stock):
     expect(page.locator('dialog[open], .stock-form')).to_have_count(0)
 
 
+@verified
+def check_dashboard_payload(stock):
+    page = stock.page
+    with page.expect_response('**/api/stock') as loading:
+        page.goto(stock.base + 'app/stock/')
+    expect(page.locator('.stock-content .metrics')).to_contain_text('持股价值')
+    expect(page.get_by_text('正在读取股票账本…', exact=True)).to_have_count(0)
+    payload = loading.value.json()
+    assert payload['daily_bars'] == [] and payload['audit'] == []
+    assert payload['market_value'] == stock.ledger.snapshot()['market_value']
+    page.goto(stock.base + 'app/stock/positions/SH600001/?cutoff=2025-03-31')
+    expect(page.get_by_role('img', name='日K及成交量图')).to_be_visible()
+
+
 def check_navigation(stock):
     check_receipt_links(stock)
     check_workbook_replacement(stock)
     check_quote_preview(stock)
+    check_dashboard_payload(stock)
     check_cutoff_history(stock)
 
 

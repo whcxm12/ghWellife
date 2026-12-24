@@ -113,11 +113,25 @@ class StockMarketMixin:
             connection.execute('INSERT OR REPLACE INTO stock_watchlist VALUES (?,?,?)',(exchange,code,name))
             self._market_audit(connection,actor,platform,'watch','stock',exchange+':'+code,{'name':before[0]} if before else None,dict(exchange=exchange,code=code,name=name))
 
-    def _value_market(self, connection, state, cutoff):
+    def _value_market(self, connection, state, cutoff, view='full'):
         from .stock import money
         self._market_schema(connection)
-        bars=self._history_bars(connection,cutoff)
-        latest={(bar['exchange'],bar['code']):bar for bar in bars}
+        if view == 'full':
+            bars = self._history_bars(connection, cutoff)
+            latest = {(bar['exchange'], bar['code']): bar for bar in bars}
+        else:
+            bars, latest = [], {}
+            keys = {(s['exchange'], s['code']) for s in state['stocks']}
+            if view not in ('workspace', 'receipts', 'audit'):
+                self._stock_key(view[:2], view[2:])
+                keys.add((view[:2], view[2:]))
+            for exchange, code in keys:
+                chart = view == exchange + code
+                recent = self._recent_bars(connection, cutoff, exchange, code, 90 if chart else 1)
+                if recent:
+                    latest[exchange, code] = recent[-1]
+                if chart:
+                    bars = recent
         state['daily_bars']=bars
         missing=[]
         total=Decimal(0)

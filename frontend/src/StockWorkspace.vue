@@ -2,7 +2,7 @@
 import {label as auditLabel,time as auditTime,stockReference} from './audit-display'
 import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {useRoute,useRouter,type RouteLocationNormalized} from 'vue-router'
-import {request,RequestError,downloadWorkbook} from './api'
+import {readStock,RequestError,downloadWorkbook} from './api'
 import {basePath} from './main'
 import {createQuoteDraft,type QuoteSession,type WorkbookDraft} from './stock-workbook-draft'
 import StockDiscardDialog from './StockDiscardDialog.vue'
@@ -79,13 +79,18 @@ const displayedCutoff=ref('')
 const receiptId=stockQuery('receipt')
 const failedReceipts=ref(new Set<string>())
 const receiptError=computed(()=>failedReceipts.value.has(receiptId.value))
+const ledgerView=computed(()=>{
+ if(page.value==='detail' && /^(SH|SZ|BJ)\d{6}$/.test(symbolKey.value))return symbolKey.value
+ if(page.value==='data')return route.query.view==='audit'&&!receiptId.value?'audit':'receipts'
+ return 'workspace'
+})
 let generation=0
 function refresh(){return readLedger(page.value==='data'?receiptId.value:'')}
 async function readLedger(receipt:string){
  const current=++generation, requestedCutoff=cutoff.value
  readError.value='';loading.value=true
  try{
-   const result=await request<State>(basePath,'stock'+(cutoff.value?'?cutoff='+encodeURIComponent(cutoff.value):''))
+   const result=await readStock<State>(basePath,requestedCutoff,ledgerView.value)
    if(current===generation){state.value=result;displayedCutoff.value=requestedCutoff
      failedReceipts.value.delete(receipt)}
  }catch(e){if(current===generation){
@@ -104,7 +109,7 @@ async function readLedger(receipt:string){
  }}
  finally{if(current===generation)loading.value=false}
 }
-watch([cutoff,()=>props.quoteSession.revision],refresh,{immediate:true})
+watch([cutoff,ledgerView,()=>props.quoteSession.revision],refresh,{immediate:true})
 // Confirmation updates the shared draft before the router opens its receipt.
 watch(()=>props.workbookDraft.lastReceipt,receipt=>{
  if(page.value==='data' && !receiptId.value && !quoteSource.value)void readLedger(receipt)

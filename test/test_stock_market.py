@@ -7,6 +7,34 @@ from mywellife.stock import StockLedger
 
 
 class StockMarketTest(unittest.TestCase):
+    def test_workspace_prices_follow_revisions_without_sending_history(self):
+        from datetime import date, timedelta
+        from mywellife.xlsx import workbook
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = StockLedger(Path(directory) / 'sample.sqlite3')
+            ledger.add_funding('deposit', '2000', '2025-01-01T09:00:00', actor='fixture')
+            ledger.add_buy(exchange='SH', code='600001', quantity=100, price='10', fee='0',
+                           occurred_at='2025-01-02T10:00:00', reason='样例', actor='fixture')
+            days = [(date(2025, 1, 2) + timedelta(days=i)).isoformat() for i in range(100)]
+            rows = [['SH', code, '样例', day, '10', '12', '9', '11', '100']
+                    for day in days for code in ('600001', '600002')]
+            preview = ledger.preview_daily_bars(workbook({'日K': [ledger.daily_bar_headers(), *rows]}))
+            ledger.confirm_daily_bars(preview['token'], list(range(2, len(rows)+2)), actor='fixture')
+            ledger.correct_daily_bar('SH', '600001', days[-3], {'close': '12'}, reason='样例', actor='fixture')
+            ledger.void_daily_bar('SH', '600001', days[-2], reason='样例', actor='fixture')
+            compact = ledger.snapshot(days[-2], view='workspace')
+            self.assertEqual((compact['daily_bars'], compact['audit']), ([], []))
+            self.assertEqual(compact['market_value'], '1200.00')
+            self.assertEqual(compact['holdings'][0]['price_date'], days[-3])
+            chart = ledger.snapshot(days[-2], view='SH600001')['daily_bars']
+            self.assertEqual([r['date'] for r in chart], days[-92:-2])
+            self.assertEqual(chart[-1]['close'], '12')
+            self.assertTrue(all(r['code'] == '600001' for r in chart))
+            ledger.restore_daily_bar('SH', '600001', days[-2], reason='样例', actor='fixture')
+            self.assertEqual(ledger.snapshot(days[-2], view='workspace')['market_value'], '1100.00')
+            self.assertEqual(len(ledger.snapshot(days[-1])['daily_bars']), len(rows))
+            self.assertEqual(len(ledger.snapshot(days[-1])['audit']), len(rows)+5)
+
     def test_workbook_rejects_ambiguous_or_active_content(self):
         from mywellife.xlsx import workbook, read_workbook
         raw=workbook({'日K':[['日期','价格'],['2026-12-01','10']]})

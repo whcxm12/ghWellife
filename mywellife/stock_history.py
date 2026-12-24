@@ -45,9 +45,21 @@ class StockHistoryMixin:
                 raise ValueError(f'券商流水已保留，原记录 #{original["id"]}，请更正或恢复原记录。')
 
     @staticmethod
-    def _audit_events(connection):
-        for row_id, payload in connection.execute('SELECT id,payload FROM stock_audit ORDER BY id'):
+    def _audit_events(connection, *, receipts_only=False):
+        query = 'SELECT id,payload FROM stock_audit'
+        if receipts_only:
+            # Skip standalone market imports before decoding their full payloads.
+            query += " WHERE instr(payload, 'receipt_id') > 0"
+        for row_id, payload in connection.execute(query + ' ORDER BY id'):
             event = read_ledger_entry(payload)
+            if receipts_only:
+                after = event.get('after') or {}
+                source = after.get('import_source') or {}
+                if event['operation'] != 'import' or not source.get('receipt_id'):
+                    continue
+                event['after'] = {k: after[k] for k in ('kind', 'date', 'occurred_at', 'name', 'exchange',
+                                                       'code', 'amount', 'quantity') if k in after}
+                event['after']['import_source'] = {k: source.get(k) for k in ('receipt_id', 'sheet', 'row')}
             if event['operation'] == 'import_failed':
                 event['object_id'] = f'failed-{row_id}'
                 after = event.get('after') or {}
@@ -122,6 +134,22 @@ class StockHistoryMixin:
 
     @staticmethod
     def _bar_key(bar): return ':'.join((bar['exchange'],bar['code'],bar['date']))
+
+    def _recent_bars(self, connection, cutoff, exchange, code, limit):
+        # The primary key supports a backwards range scan. Count only live prices
+        # so a voided close falls back to the preceding effective market day.
+        rows = connection.execute(
+            'SELECT day,payload FROM stock_bars WHERE exchange=? AND code=? AND day<=? ORDER BY day DESC',
+            (exchange, code, cutoff))
+        bars = []
+        for day, payload in rows:
+            revision = self._revision(connection, 'daily_bar', f'{exchange}:{code}:{day}')
+            if revision and revision[1]:
+                continue
+            bars.append(revision[0] if revision else read_ledger_entry(payload))
+            if len(bars) == limit:
+                break
+        return bars[::-1]
 
     def _history_bars(self, connection, cutoff):
         bars=[]

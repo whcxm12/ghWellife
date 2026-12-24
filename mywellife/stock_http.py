@@ -30,7 +30,12 @@ class StockHTTPMixin:
                             query.get('period', ['month'])[0], query.get('anchor', [None])[0] or self.dashboard_now().date().isoformat(),
                             start=query.get('start', [None])[0], end=query.get('end', [None])[0])
                     else:
-                        result=self.stock_module.ledger.snapshot(query.get('cutoff',[None])[0])
+                        view = self.headers.get('X-Stock-View', 'full')
+                        result = self.stock_module.ledger.snapshot(query.get('cutoff', [None])[0], view=view)
+                        if view != 'full':
+                            # UI rows do not need the original workbook cells.
+                            for row in result['records'] + result['repos']:
+                                row.pop('source', None)
                     self.send_json(result, include_body=include_body)
                 except ValueError as error: self.send_json({'error':str(error)},400,include_body=include_body)
         return True
