@@ -245,7 +245,70 @@ def cash_detail(width):
             page.wait_for_function('y => Math.abs(scrollY - y) <= 1', arg=position)
 
 
+@verified
+def personal_review(width):
+    with signed_in(mobile=width < 600, with_trade=True) as (page, base, handler):
+        page.set_viewport_size(dict(width=width, height=900))
+        ledger = handler.stock_module.ledger
+        bar = ['SH','600001','样例','2026-05-11','11','11','11','11','10']
+        preview = ledger.preview_daily_bars(workbook({'日K':[ledger.daily_bar_headers(),bar]}))
+        ledger.confirm_daily_bars(preview['token'],[2],actor='fixture')
+        urls = []
+        page.on('request', lambda r: urls.append(r.url) if '/api/stock' in r.url else None)
+        api = base+'api/stock/review'
+        with page.expect_response(api) as received:
+            page.goto(base+'app/stock/profit/?tab=review')
+        section = page.locator('.review')
+        def click(name):
+            section.get_by_role('button', name=name, exact=True).click()
+        expect(section.locator('.rank')).to_have_count(1)
+        assert urls == [api] and 'no-store' in received.value.headers['cache-control']
+        assert '600001' not in received.value.text() and 'journal' not in received.value.json()
+        section.locator('.rank').click()
+        click('返回选中行')
+        section.get_by_role('checkbox').check()
+        expect(section).to_contain_text('已扣 S01')
+        click('全部恢复')
+        for tab in ('持仓周期','加仓复盘','持有与退出','决策记录'):
+            click(tab)
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+        with page.expect_response(api) as names:
+            click('显示证券名称')
+        assert 'journal' not in names.value.json()
+        click('显示金额')
+        click('补记决策')
+        section.get_by_label('新增依据').fill('浏览器模拟')
+        click('保存复盘版本')
+        expect(section).to_contain_text('1 个决策版本')
+        click('查看与补记')
+        expect(section.get_by_label('新增依据')).to_have_value('浏览器模拟')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        expect(section).to_contain_text('复盘已隐藏')
+        expect(section).not_to_contain_text('浏览器模拟')
+        click('重新查看匿名复盘')
+        expect(section).to_contain_text('请依次开启')
+        click('盈亏来源')
+        expect(section).not_to_contain_text('样例')
+        pending = []
+        page.route(api, lambda route: pending.append(route))
+        with page.expect_request(api):
+            click('显示证券名称')
+        page.wait_for_function("document.querySelector('.review [role=status]') !== null")
+        click('隐藏数据')
+        with page.expect_response(api):
+            pending[0].continue_()
+        expect(section).to_contain_text('复盘已隐藏')
+        page.unroute(api)
+        click('重新查看匿名复盘')
+        expect(section.locator('.rank')).to_have_count(1)
+        page.keyboard.press('Escape')
+        expect(section).to_contain_text('复盘已隐藏')
+
+
 if __name__ == '__main__':
+    for size in (1440, 768, 390, 320):
+        personal_review(size)
     for size in (390, 320):
         cash_detail(size)
     run_stock_scenarios((1440, 390, 320), check_navigation)

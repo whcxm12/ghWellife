@@ -1,14 +1,25 @@
 """Authenticated same-origin stock HTTP adapter."""
 from urllib.parse import parse_qs, urlsplit
+import json
+from .stock_review import review
+from .stock_decisions import save_decision
 
 class StockHTTPMixin:
     def handle_stock_get(self, path, include_body):
-        if path not in (self.base_path + 'api/stock', self.base_path + 'api/stock/template', self.base_path + 'api/stock/history', self.base_path + 'api/stock/profit', self.base_path + 'api/stock/export-view'):
+        if path not in (self.base_path + 'api/stock', self.base_path + 'api/stock/template', self.base_path + 'api/stock/history', self.base_path + 'api/stock/profit', self.base_path + 'api/stock/export-view', self.base_path + 'api/stock/review'):
             return False
         if not self.is_signed_in():
             self.send_json({'error': '请先登录。'}, 401, include_body=include_body)
         else:
-            if path.endswith('/history'):
+            if path.endswith('/review'):
+                try:
+                    opts = json.loads(self.headers.get('X-Review-Options','{}'))
+                    report = review(self.stock_module.ledger, opts, self.dashboard_now().date().isoformat())
+                except (ValueError, RecursionError):
+                    self.send_json({'error':'复盘条件无效，请核对日期和筛选范围。'},400,include_body=include_body)
+                else:
+                    self.send_json(report, include_body=include_body)
+            elif path.endswith('/history'):
                 self.send_json(self.stock_module.ledger.history(), include_body=include_body)
             elif path.endswith('/template'):
                 body=self.stock_module.ledger.workbook_template()
@@ -42,7 +53,7 @@ class StockHTTPMixin:
 
     def handle_stock_post(self, path):
         action=path.removeprefix(self.base_path + 'api/stock/')
-        if action not in ('record','preview','confirm','watch','workbook-preview','workbook-confirm','history','export'):
+        if action not in ('record','preview','confirm','watch','workbook-preview','workbook-confirm','history','export','decision'):
             return False
         if not self.is_signed_in():
             self.send_json({'error': '请先登录。'}, 401)
@@ -61,6 +72,10 @@ class StockHTTPMixin:
             return True
         try:
             ledger = self.stock_module.ledger
+            if action == 'decision':
+                rid = save_decision(ledger, data)
+                self.send_json({'saved': True, 'record_id': rid})
+                return True
             if action == 'export':
                 body=ledger.export_workbook(data.get('filters'),actor='owner',platform='web')
                 self.send_response(200)
@@ -95,10 +110,13 @@ class StockHTTPMixin:
             common = dict(occurred_at=data.get('occurred_at'), actor='owner', platform='web', note=data.get('note', ''))
             common['same_time_order_confirmed'] = data.get('same_time_order_confirmed') is True
             if data.get('kind') in ('buy', 'sell'):
-                trade = (ledger.add_buy if data['kind'] == 'buy' else ledger.add_sell)(exchange=data.get('exchange'), code=data.get('code'), name=data.get('name', ''),
+                def create_trade():
+                    return (ledger.add_buy if data['kind'] == 'buy' else ledger.add_sell)(
+                               exchange=data.get('exchange'), code=data.get('code'), name=data.get('name', ''),
                                quantity=data.get('quantity'), price=data.get('price'), fee=data.get('fee'),
                                reason=data.get('reason'), broker_id=data.get('broker_id', ''), **common)
-                self.send_json({'saved': True, 'record_id': trade['id']})
+                rid = save_decision(ledger, data, create_trade) if 'decision' in data else create_trade()['id']
+                self.send_json({'saved': True, 'record_id': rid})
                 return True
             elif data.get('kind') == 'repo':
                 ledger.add_repo(code=data.get('code'), term_days=data.get('term_days'),

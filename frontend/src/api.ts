@@ -73,6 +73,9 @@ async function transport(base:string,path:string,options:RequestInit={},binary=f
 export async function request<T>(base:string,path:string,data?:Record<string,unknown>):Promise<T> {
  return transport(base,path,{headers:data?{'Content-Type':'application/json'}:{},method:data?'POST':'GET',body:data?JSON.stringify(data):undefined})
 }
+export function readReview<T>(base:string,options:Record<string,unknown>):Promise<T>{
+ return transport(base,'stock/review',{method:'GET',cache:'no-store',headers:{'X-Review-Options':JSON.stringify(options)}})
+}
 export function readStock<T>(base:string,cutoff:string,view:string):Promise<T>{
  const path='stock'+(cutoff?'?cutoff='+encodeURIComponent(cutoff):'')
  return transport(base,path,{method:'GET',headers:{'X-Stock-View':view}})

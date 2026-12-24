@@ -10,6 +10,7 @@ import {stockQuery,fundsTabForRecord,recordDestination} from './stock-query'
 import type {RecordItem,State} from './stock-types'
 import StockHoldings from './StockHoldings.vue'
 import StockCash from './StockCash.vue'
+import StockReview from './StockReview.vue'
 import StockProfit from './StockProfit.vue'
 import StockPosition from './StockPosition.vue'
 import StockQuoteImport from './StockQuoteImport.vue'
@@ -27,6 +28,13 @@ const route=useRoute(),router=useRouter()
 const page=computed(()=>route.path.split('/')[3]?'detail':route.path.split('/')[2]||'overview')
 const titles:Record<string,string>={overview:'股票驾驶舱',positions:'持仓与自选',trades:'成交记录',funds:'资金与权益',profit:'盈亏分析',data:'数据管理',detail:'个股详情'}
 const cutoff=stockQuery('cutoff'),tab=stockQuery('tab'),symbolFilter=stockQuery('stock'),cycle=stockQuery('cycle')
+const reviewing=computed(()=>page.value==='profit' && tab.value==='review')
+const lastReview=ref<{start:string;end:string;asset:string}>()
+function supplementReview(range:NonNullable<typeof lastReview.value>){
+ lastReview.value=range
+ void router.push({path:'/stock/data/',query:{view:'quotes',from:'review'}})
+}
+const reviewEditor=ref<Editor>()
 const symbolKey=computed(()=>page.value==='detail'?route.path.split('/')[3]:symbolFilter.value)
 const cycleId=computed(()=>Number(cycle.value)||undefined)
 const selectedId=computed(()=>Number(route.query.record)||undefined)
@@ -43,7 +51,7 @@ function canClose(...editors:(Editor|undefined)[]){
  return editors.some(editor=>editor?.dirty)?confirmDiscard():Promise.resolve(true)
 }
 function canLeave(){
- return canClose(editing.value?recordEditor.value:undefined,correction.value?correctionEditor.value:undefined,historyEditor.value,repoEditor.value)
+ return canClose(editing.value?recordEditor.value:undefined,correction.value?correctionEditor.value:undefined,historyEditor.value,repoEditor.value,reviewEditor.value)
 }
 async function closeRecord(){if(await canClose(recordEditor.value))editing.value=false}
 async function closeCorrection(event:Event){
@@ -80,11 +88,22 @@ const receiptId=stockQuery('receipt')
 const failedReceipts=ref(new Set<string>())
 const receiptError=computed(()=>failedReceipts.value.has(receiptId.value))
 const ledgerView=computed(()=>{
+ if(reviewing.value)return 'review'
  if(page.value==='data')return route.query.view==='audit'&&!receiptId.value?'audit':'receipts'
  return 'workspace'
 })
 let generation=0
-function refresh(){return readLedger(page.value==='data'?receiptId.value:'')}
+function refresh(){
+ if(reviewing.value){
+  ++generation
+  state.value=undefined
+  loading.value=false
+  readError.value=''
+  filtered.value=null
+  return
+ }
+ return readLedger(page.value==='data'?receiptId.value:'')
+}
 async function readLedger(receipt:string){
  const current=++generation, requestedCutoff=cutoff.value
  readError.value='';loading.value=true
@@ -228,9 +247,14 @@ function begin(){editing.value=true;message.value=''}
     <div class="actions">
       <a-button v-if="state&&(page==='detail'||selectedId)" :disabled="loading" @click="goBack">返回</a-button>
       <a-button v-if="state&&['overview','detail','trades'].includes(page)" type="primary" :disabled="editing||(page==='detail'&&!symbol)" @click="begin">记一笔成交</a-button>
-      <a-button @click="refresh" :loading="loading">刷新</a-button>
+      <a-button v-if="!reviewing" @click="refresh" :loading="loading">刷新</a-button>
     </div>
   </div>
+  <div v-if="page==='profit'" class="actions category-switch" role="group" aria-label="盈亏视图">
+    <a-button :aria-pressed="!reviewing" :type="reviewing?'text':'primary'" @click="tab=''">区间报表</a-button>
+    <a-button :aria-pressed="reviewing" :type="reviewing?'primary':'text'" @click="tab='review'">个人复盘</a-button>
+  </div>
+  <StockReview v-if="reviewing" ref="reviewEditor" :resume="route.query.resume==='review'?lastReview:undefined" @quotes="supplementReview" :csrf="csrf" :confirm-discard="confirmDiscard"/>
   <a-alert v-if="readError" type="error" role="alert">{{readError}}</a-alert>
   <a-alert v-if="state&&exportError" type="error" role="alert">{{exportError}}</a-alert>
   <p v-if="state&&message" role="status">{{message}}</p>
@@ -243,6 +267,7 @@ function begin(){editing.value=true;message.value=''}
       <span>截至 {{cutoff}}</span><a-button @click="cutoff=''">查看当前</a-button>
     </div>
     <template v-if="page==='overview'">
+      <router-link class="review-link" :to="{path:'/stock/profit/',query:{tab:'review',week:'1',cutoff:state.valuation_date}}">打开本周复盘 →</router-link>
       <div class="metrics">
         <router-link :to="{path:'/stock/positions/',query:{cutoff:cutoff||undefined}}"><span>持股价值</span><strong>{{state.market_value===null?'估值不完整':'¥'+state.market_value}}</strong></router-link>
         <router-link :to="{path:'/stock/funds/',query:{tab:'cash',cutoff:cutoff||undefined}}"><span>可用资金</span><strong>¥{{state.cash}}</strong></router-link>
@@ -263,6 +288,7 @@ function begin(){editing.value=true;message.value=''}
       <StockWatchlist v-if="positionTab==='watch'" :csrf="csrf" @saved="refresh"/>
     </template>
     <StockPosition v-if="page==='detail'" :stock="stock"/>
+    <StockReview v-if="page==='detail'&&stock" :key="symbolKey+displayedCutoff" :instrument="symbolKey" :end="displayedCutoff" :csrf="csrf" :confirm-discard="confirmDiscard" :revision="state"/>
     <template v-if="page==='funds'">
       <div class="actions category-switch" role="group" aria-label="资金分类"><a-button v-for="[key,label] in [['cash','现金收支明细'],['funding','转入转出'],['equity','股息与红股'],['repo','逆回购']]" :key="key" :aria-pressed="fundsTab===key" :type="fundsTab===key?'primary':'text'" @click="changeTab(key)">{{label}}</a-button></div>
       <p>账面可用资金 <strong>¥{{state.cash}}</strong></p>
@@ -281,6 +307,7 @@ function begin(){editing.value=true;message.value=''}
     </template>
     <StockProfit :stale="loading||!!readError" :csrf="csrf" v-if="page==='profit'" :revision="state"/>
     <template v-if="page==='data'">
+      <router-link v-if="lastReview&&route.query.from==='review'" :to="{path:'/stock/profit/',query:{tab:'review',resume:'review'}}">返回个人复盘</router-link>
       <p v-if="receiptId && loading" role="status">正在读取本批入账明细…</p>
       <p v-else-if="receiptId && receiptError" role="status">{{receiptId===workbookDraft.lastReceipt?'本批已入账，明细读取失败。':'本批明细读取失败。'}}请点击刷新重试。</p>
       <StockImportReceipt v-else-if="receiptId" :receipt-id="receiptId" :audit="state.audit" :today="state.valuation_date"/>
