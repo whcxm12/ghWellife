@@ -77,7 +77,7 @@
 |AC-71|P15|R1 R2 R3 R7|01 07|手册登录恢复、九栏定位、搜索展开、打印全册、保留原页筛选与四档布局|task_help.check_manual|
 |AC-72|P15|R1 R5 R6|01 05 07|股票手册六栏及个股定位、搜索、打印、切换手册、无效章节回退和四档布局|task_help.check_stock_manual|
 |AC-73|P08 P09|R5|05|驾驶舱首屏不传日 K 与审计明细，个股按估值日核对持仓和交易周期，页面及筛选不取日线明细、不展示图表，更正、作废与恢复后估值一致|test_stock_market.test_workspace_prices_follow_revisions_without_sending_history stock_navigation.check_dashboard_payload test_stock_export.test_bonus_rights_and_holding_cycles_each_include_cash_without_duplicate_rows|
-|AC-74|P08 P09 P10 P12 P13 P15|R5 R6|05|个人复盘按需匿名读取、归因、行情更正、补记与遮挡|test_stock_review.test_closed_wins_do_not_hide_open_loss test_stock_review.test_batch_matches_and_revisions test_stock_review.test_same_window_censoring_and_equity_dates test_stock_review.test_private_decisions_atomic_and_versioned stock_navigation.personal_review|
+|AC-74|P08 P09 P10 P12 P13 P15|R5 R6|05|个人复盘按需匿名读取、归因、行情更正、补记与遮挡|test_stock_review.test_empty_account_before_any_deposit test_stock_review.test_closed_wins_do_not_hide_open_loss test_stock_review.test_batch_matches_and_revisions test_stock_review.test_same_window_censoring_and_equity_dates test_stock_review.test_private_decisions_atomic_and_versioned stock_navigation.personal_review|
 
 ## 使用边界
 

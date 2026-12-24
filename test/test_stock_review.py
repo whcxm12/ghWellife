@@ -30,6 +30,20 @@ class ReviewTest(unittest.TestCase):
     def report(self, **filters):
         return review(self.ledger, filters, '2025-07-20')
 
+    def test_empty_account_before_any_deposit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = StockLedger(Path(folder) / 'empty.sqlite')
+            def tables():
+                with ledger.connect() as db:
+                    return set(db.execute("SELECT name FROM sqlite_master WHERE type='table'"))
+            initial = tables()
+            for opts in ({},dict(reveal=True,cash=True,journal=True)):
+                report = review(ledger,opts,'2025-07-20')
+                self.assertEqual(report['securities'],[])
+                self.assertEqual(report['count'],0)
+                self.assertEqual(report['total']['p'],'0.00' if opts else None)
+                self.assertEqual(tables(),initial)
+
     def test_closed_wins_do_not_hide_open_loss(self):
         for m in ('01','02'):
             self.trade('buy','2024-'+m+'-02',10)

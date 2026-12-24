@@ -32,6 +32,9 @@ def mid(items):
 def price_series(db, end, keys):
     """Scan each price once. Apply latest corrections, voids and restores in order."""
     import json
+    # A pristine account has no revision table and no instruments to price.
+    if not keys:
+        return {}
     quotes = {k:{} for k in keys}
     for ex, code, d, raw in db.execute('SELECT exchange,code,day,payload FROM stock_bars WHERE day<=?',(end,)):
         if ex+code in quotes:
