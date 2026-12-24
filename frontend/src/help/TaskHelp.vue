@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { chapters, type Article } from './chapters'
+import type { Chapter, Article } from './chapters'
 import './help.css'
 
-const props = defineProps<{section?: string; offline?: boolean}>()
+const props = defineProps<{section?: string; offline?: boolean; stock: boolean; chapters: Chapter[]; title: string}>()
+// The parent remounts the reader when switching manuals.
+const chapters = props.chapters
+const hot = props.stock ? ['补行情','逆回购','交易周期','历史更正'] : ['大石头','延期','结转','恢复规则']
 const emit = defineEmits<{select: [id: string]}>()
 const active = computed(() => chapters.find(c => c.id === props.section) ?? chapters[0])
 const query = ref('')
@@ -50,20 +53,21 @@ function printAll() { window.print() }
     <div class="tm-head">
       <div>
         <div class="tm-eyebrow">MyWellife　/　使用帮助</div>
-        <h1>任务管理操作手册</h1>
+        <h1>{{title}}</h1>
       </div>
       <button class="tm-btn" @click="printAll">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg>
         打印全册
       </button>
     </div>
+    <slot/>
     <div class="tm-find">
       <div class="tm-search">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-        <input ref="input" v-model="query" type="search" aria-label="搜索全册" placeholder="搜索全册，如「批量修改」" @keydown.esc="clearSearch">
+        <input ref="input" v-model="query" type="search" aria-label="搜索全册" :placeholder="stock ? '搜索全册，如「红股」' : '搜索全册，如「批量修改」'" @keydown.esc="clearSearch">
         <button v-if="query" @click="clearSearch">清空</button>
       </div>
-      <div class="tm-hot"><span>常用</span><button v-for="s in ['大石头','延期','结转','恢复规则']" :key="s" @click="query = s">{{s}}</button></div>
+      <div class="tm-hot"><span>常用</span><button v-for="s in hot" :key="s" @click="query = s">{{s}}</button></div>
     </div>
     <div class="tm-layout">
       <nav aria-label="手册目录" class="tm-nav">
@@ -82,7 +86,7 @@ function printAll() { window.print() }
         </div>
         <div v-if="!titles.length" class="tm-none">
           <strong>没有找到相关操作</strong>
-          <p>请试试更短的词，如“工时”或“标签”。</p>
+          <p>请试试更短的词，如{{stock ? '“股息”或“日 K”' : '“工时”或“标签”'}}。</p>
           <button class="tm-btn" @click="clearSearch">清空搜索</button>
         </div>
         <section v-for="c in visible" :key="c.id">

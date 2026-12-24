@@ -15,7 +15,8 @@ import StockWorkspace from './StockWorkspace.vue'
 import SummariesWorkspace from './SummariesWorkspace.vue'
 import TasksWorkspace from './TasksWorkspace.vue'
 import TaskHelp from './help/TaskHelp.vue'
-import { chapterFor } from './help/chapters'
+import { chapterFor, chapters } from './help/chapters'
+import { stockChapters } from './help/stock-chapters'
 import TodayWorkspace from './TodayWorkspace.vue'
 import { pageRoute } from './module-pages'
 
@@ -86,7 +87,7 @@ const password = ref('')
 
 const isTasks = computed(() => /^\/(?:tasks(?:\/(?:\d+|recycle|settings))?|projects(?:\/\d+)?|maintenance-rules(?:\/\d+)?|ideas(?:\/\d+\/new-project)?)\/$/.test(route.path))
 const current = computed(() => {
-  if (route.path === '/help/tasks/') return 'help'
+  if (route.path === '/help/tasks/' || route.path === '/help/stock/') return 'help'
   if (isTasks.value) return 'tasks'
   if (/^\/goals(?:\/(?:\d+|draft|day|week|month))?\/$/.test(route.path)) return 'goals'
   if (/^\/summaries(?:\/\d{4}-\d{2}-\d{2})?\/$/.test(route.path)) return 'summaries'
@@ -96,13 +97,22 @@ const current = computed(() => {
   if (/^\/stock\/(?:$|(?:positions(?:\/(?:SH|SZ|BJ)\d{6})?|trades|funds|profit|data)\/$)/.test(route.path)) return 'stock'
   return 'module'
 })
+const stockHelp = computed(() => current.value === 'stock' || route.path === '/help/stock/')
+const helpTitle = computed(() => stockHelp.value ? '个人炒股系统操作手册' : '任务管理操作手册')
+const helpChapters = computed(() => stockHelp.value ? stockChapters : chapters)
+const helpLocation = computed(() => ({
+  path: stockHelp.value ? '/help/stock/' : '/help/tasks/',
+  query: { section: current.value === 'help'
+    ? helpChapters.value.find(c => c.id === route.query.section)?.id
+    : chapterFor(route.path, helpChapters.value).id },
+}))
 const stockExpanded=ref(false)
 watch([current,()=>session.value?.authenticated],([section,signedIn])=>{
   if(!signedIn)stockExpanded.value=false
   else if(section==='stock')stockExpanded.value=true
 },{immediate:true})
 const sectionLabel: Record<string, string> = {
-  help: '任务管理操作手册', tasks: '任务列表', goals: '目标管理', summaries: '每日总结',
+  tasks: '任务列表', goals: '目标管理', summaries: '每日总结',
   daily_plan: '今日计划', settings: '模型设置', dashboard: '总驾驶舱', stock: '个人炒股系统', module: '业务模块',
 }
 const activeItem = computed(() => {
@@ -246,7 +256,7 @@ onUnmounted(() => {
         <template #icon><IconMenuUnfold v-if="collapsed"/><IconMenuFold v-else/></template>
       </a-button>
       <span class="topbar-caption">个人事务工作台</span>
-      <router-link class="help-link" :to="{path:'/help/tasks/',query:{section:chapterFor(route.path).id}}" target="_blank" rel="noopener" title="在新标签页打开任务管理操作手册" aria-label="帮助（新标签页打开任务管理操作手册）">帮助</router-link>
+      <router-link class="help-link" :to="helpLocation" target="_blank" rel="noopener" :title="'在新标签页打开'+helpTitle" :aria-label="'帮助（新标签页打开'+helpTitle+'）'">帮助</router-link>
       <a-button :loading="busy" @click="logout">退出</a-button>
     </header>
     <button v-if="menuOpen" class="menu-backdrop" aria-label="关闭菜单" @click="closeMenu"></button>
@@ -281,12 +291,18 @@ onUnmounted(() => {
       <nav class="breadcrumb" aria-label="面包屑">
         <router-link to="/">MyWellife</router-link>
         <template v-if="parentItem"><IconRight/><router-link :to="pageRoute(parentItem.path)">{{parentItem.label}}</router-link></template>
-        <IconRight/><router-link v-if="route.path.startsWith('/stock/positions/') && route.path!=='/stock/positions/'" :to="{path:'/stock/positions/',query:{cutoff:route.query.cutoff,tab:route.query.tab}}">持仓与自选</router-link><span v-else>{{activeItem?.label||sectionLabel[current]}}</span>
+        <IconRight/><router-link v-if="route.path.startsWith('/stock/positions/') && route.path!=='/stock/positions/'" :to="{path:'/stock/positions/',query:{cutoff:route.query.cutoff,tab:route.query.tab}}">持仓与自选</router-link><span v-else>{{current === 'help' ? helpTitle : activeItem?.label||sectionLabel[current]}}</span>
         <template v-if="route.path.startsWith('/stock/positions/') && route.path!=='/stock/positions/'"><IconRight/>个股详情</template>
       </nav>
       <FrontendResult v-if="forbidden" :status="403" retry @retry="forbidden=false"/>
-      <TaskHelp v-else-if="current === 'help'" :section="String(route.query.section ?? '')"
-                @select="section => router.replace({path:route.path,query:{section}})"/>
+      <TaskHelp v-else-if="current === 'help'" :key="route.path" :section="String(route.query.section ?? '')"
+                :stock="stockHelp" :chapters="helpChapters" :title="helpTitle"
+                @select="section => router.replace({path:route.path,query:{section}})">
+        <nav class="tm-books" aria-label="选择手册">
+          <router-link to="/help/tasks/">任务管理</router-link>
+          <router-link to="/help/stock/">个人炒股系统</router-link>
+        </nav>
+      </TaskHelp>
       <DashboardQueues v-else-if="(isTasks||current==='goals')&&['focus','late','soon','pending','ideas','carry'].includes(String(route.query.queue))" :key="route.fullPath"/>
       <TasksWorkspace v-else-if="isTasks" :csrf="session.csrf_token"/>
       <GoalsWorkspace v-else-if="current === 'goals'" :csrf="session.csrf_token"/>

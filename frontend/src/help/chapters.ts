@@ -251,8 +251,7 @@ export const chapters: Chapter[] = [
   ...reviewChapters,
 ]
 
-export function chapterFor(path: string) {
-  return chapters.find(chapter => path === chapter.path)
-    ?? chapters.find(chapter => path.startsWith(chapter.path))
-    ?? chapters[0]
+export function chapterFor(path: string, items: Chapter[]) {
+  return items.filter(c => path.startsWith(c.path))
+    .sort((a, b) => b.path.length - a.path.length)[0] ?? items[0]
 }

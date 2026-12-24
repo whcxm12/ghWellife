@@ -24,6 +24,7 @@ BROWSER = ROOT / 'test/browser'
 SUITES = ('workbench', 'authentication', 'recovery', 'permissions', 'network_failures',
           'mobile', 'stock_navigation', 'receipt', 'plan_history', 'task_conflict', 'task_navigation', 'task_batch', 'task_extensions', 'task_workflows', 'task_planning', 'task_recovery', 'task_cycle', 'task_history', 'task_ledger', 'task_assistance', 'task_preferences', 'task_outcomes', 'task_help')
 VARIANTS = {
+    'task_help.check_stock_manual': ['1440', '768', '390', '320'],
     'task_help.check_manual': ['1440', '768', '390', '320'],
     'task_assistance.bridge': ['1440', '768', '390', '320'],
     'task_assistance.overview': ['1440', '768', '390', '320'],
