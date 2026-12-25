@@ -4,6 +4,7 @@ from decimal import Decimal as D, localcontext
 from statistics import median
 
 from .stock import money
+from .stock_risk import discipline
 from .stock_transactions import _connection
 from .stock_decisions import versions, revision
 from .stock_review_events import (ZERO, age, batch_pnl, buys_and_sales, day, mid,
@@ -114,6 +115,7 @@ def _build(ledger, db, start, end, today, asset, instrument, reveal, cash, page,
     marks, events, batches, matching = [], [], [], defaultdict(list)
     spans = defaultdict(list)
     receipts = []
+    purchases = []
     missing = []
     unassigned = []
     due = complete = noted = late = count = inferred = 0
@@ -148,6 +150,7 @@ def _build(ledger, db, start, end, today, asset, instrument, reveal, cash, page,
             info = dict(ordinal=cycle['ordinal'],held=held,days=days,capital=amount(invested),
                         **combine([r]),**path(rows,quote,stop,amount))
             sec['cycles'].append(info)
+            info['adds'] = 0
             for group in buys_and_sales(rows):
                 typ = group['type']
                 fills = group['fills']
@@ -158,6 +161,10 @@ def _build(ledger, db, start, end, today, asset, instrument, reveal, cash, page,
                 placement = any('配售' in t.get('reason','') or '非场内买入' in t.get('note','') for t in fills)
                 if buy and not placement:
                     pnl = None if any(t['id'] in unknown for t in fills) else sum(total_by_buy[t['id']] for t in fills)
+                    if typ!='first':
+                        info['adds'] += 1
+                    if group['date']>=start:
+                        purchases.append((label,pnl,any(t['remaining_quantity'] for t in fills),typ))
                     batches.append(dict(alias=label, cycle=cycle['ordinal'], type=typ, cap=amount(value),
                                         p=amount(pnl), share=percent(value,denominator),
                                         gap=percent(group['price']/group['prior']-1) if group['prior'] else None,
@@ -189,7 +196,7 @@ def _build(ledger, db, start, end, today, asset, instrument, reveal, cash, page,
                     noted += bool(last)
                     complete += bool(last.get('reviewed'))
                     late += bool(last and last['origin']=='事后补记')
-                    receipts.append(dict(record_id=rid,alias=label,cycle=cycle['ordinal'],date=day(t),
+                    receipts.append(dict(addition=buy and typ!="first",record_id=rid,alias=label,cycle=cycle['ordinal'],date=day(t),
                                          side=t['kind'],source=source,reason=t['reason'],revision=rev,
                                          version=len(notes),changed=changed,over=over,due=expired,
                                          invested=money(invested),notes=notes))
@@ -207,6 +214,7 @@ def _build(ledger, db, start, end, today, asset, instrument, reveal, cash, page,
                   securities=marks,cycles=dict(spans),batches=batches,events=observations(events),
                   durations={k:dict(n=len(matching[k]),median=mid(matching[k])) for k in ('open','win','loss','flat')},
                   count=count,inferred=inferred)
+    result['discipline'] = discipline({aliases[k]:raw(selected[k]) for k in order if k in selected},purchases,amount)
     if with_notes:
         result['journal']=dict(due=due,noted=noted,complete=complete,late=late,page=page,
                                items=receipt_page[(page-1)*12:page*12])

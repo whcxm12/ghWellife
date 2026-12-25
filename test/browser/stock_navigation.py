@@ -306,9 +306,71 @@ def personal_review(width):
         expect(section).to_contain_text('复盘已隐藏')
 
 
+@verified
+def discipline_review(width):
+    with signed_in(mobile=width<600,with_trade=True) as (page,base,handler):
+        ledger = handler.stock_module.ledger
+        for day in ('11','12'):
+            ledger.add_buy(exchange='SH',code='600001',name='样例',price='9',quantity=10,fee='0',
+                           occurred_at=f'2026-05-{day}T10:00:00',reason='模拟',actor='test')
+        page.set_viewport_size(dict(width=width,height=900))
+        def hit(name):
+            page.get_by_role('button',name=name,exact=True).click()
+        page.goto(base+'app/stock/trades/')
+        hit('记一笔成交')
+        for k,v in dict(time='2026-05-13T10:00:00',code='600001',name='样例',price='8',
+                        quantity='10',fee='1',reason='模拟成交').items():
+            page.locator('#stock-'+k).fill(v)
+        risk = page.locator('.purchase-check')
+        expect(risk).to_contain_text('第 3 次加仓')
+        hit('显示预算明细')
+        expect(risk).to_contain_text('1261.00')
+        page.get_by_text('记录决策依据（可选）',exact=True).click()
+        page.get_by_label('新增依据').fill('模拟新增证据')
+        page.get_by_label('周期累计投入上限').fill('1200')
+        expect(risk).to_contain_text('超出上限')
+        page.get_by_label('若判断错误').fill('模拟可承受范围')
+        check = risk.get_by_role('checkbox')
+        check.check()
+        page.locator('#stock-reason').fill('模拟理由修改')
+        expect(check).not_to_be_checked()
+        check.check()
+        page.get_by_label('新增依据').fill('核实后的模拟依据')
+        expect(check).not_to_be_checked()
+        check.check()
+        page.locator('#stock-fee').fill('2')
+        expect(check).not_to_be_checked()
+        expect(risk).to_contain_text('1262.00')
+        check.check()
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        with page.expect_response(base+'api/stock/record') as result:
+            hit('保存入账')
+        assert result.value.status==200
+        expect(page.locator('.stock-selected h2')).to_contain_text('买入')
+        with page.expect_response(base+'api/stock/review') as masked:
+            page.goto(base+'app/stock/profit/?tab=review')
+        assert '模拟可承受范围' not in masked.value.text() and 'journal' not in masked.value.json()
+        hit('交易纪律')
+        expect(page.locator('.discipline')).to_contain_text('3 次加仓')
+        page.get_by_label('复盘月份').fill('2026-05')
+        hit('按月复盘')
+        expect(page.locator('.review')).to_contain_text('2026-05-01 至 2026-05-31')
+        expect(page.locator('.discipline')).to_contain_text('缺价')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        hit('显示证券名称')
+        hit('显示金额')
+        hit('决策记录')
+        hit('查看与补记')
+        page.locator('.review .item details summary').first.click()
+        expect(page.locator('.review .item details').first).to_contain_text('模拟可承受范围')
+        page.keyboard.press('Escape')
+        expect(page.locator('.review')).not_to_contain_text('模拟可承受范围')
+
+
 if __name__ == '__main__':
     for size in (1440, 768, 390, 320):
         personal_review(size)
+        discipline_review(size)
     for size in (390, 320):
         cash_detail(size)
     run_stock_scenarios((1440, 390, 320), check_navigation)

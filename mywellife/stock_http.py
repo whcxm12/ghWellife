@@ -3,6 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 import json
 from .stock_review import review
 from .stock_decisions import save_decision
+from .stock_risk import preview as purchase_preview, record_trade
 
 class StockHTTPMixin:
     def handle_stock_get(self, path, include_body):
@@ -53,7 +54,7 @@ class StockHTTPMixin:
 
     def handle_stock_post(self, path):
         action=path.removeprefix(self.base_path + 'api/stock/')
-        if action not in ('record','preview','confirm','watch','workbook-preview','workbook-confirm','history','export','decision'):
+        if action not in ('record','preview','confirm','watch','workbook-preview','workbook-confirm','history','export','decision','purchase-check'):
             return False
         if not self.is_signed_in():
             self.send_json({'error': '请先登录。'}, 401)
@@ -72,6 +73,9 @@ class StockHTTPMixin:
             return True
         try:
             ledger = self.stock_module.ledger
+            if action == 'purchase-check':
+                self.send_json(purchase_preview(ledger,data))
+                return True
             if action == 'decision':
                 rid = save_decision(ledger, data)
                 self.send_json({'saved': True, 'record_id': rid})
@@ -115,7 +119,7 @@ class StockHTTPMixin:
                                exchange=data.get('exchange'), code=data.get('code'), name=data.get('name', ''),
                                quantity=data.get('quantity'), price=data.get('price'), fee=data.get('fee'),
                                reason=data.get('reason'), broker_id=data.get('broker_id', ''), **common)
-                rid = save_decision(ledger, data, create_trade) if 'decision' in data else create_trade()['id']
+                rid = record_trade(ledger, data, create_trade)
                 self.send_json({'saved': True, 'record_id': rid})
                 return True
             elif data.get('kind') == 'repo':

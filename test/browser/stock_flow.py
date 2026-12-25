@@ -45,6 +45,10 @@ class StockSession:
         page.locator('#stock-time').fill(day + 'T09:30:00')
         for field, value in [('quantity', '10'), ('price', '11'), ('fee', '0'), ('reason', '样例复核')]:
             page.locator('#stock-' + field).fill(value)
+        risk = page.locator('.purchase-check')
+        expect(risk).to_contain_text('原计划')
+        if risk.get_by_role('checkbox').count():
+            risk.get_by_role('checkbox').check()
         self.button('保存入账').click()
 
 

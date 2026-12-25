@@ -7,6 +7,7 @@ import {assets,signed,tone,type Review} from './review'
 import ReviewBatches from './ReviewBatches.vue'
 import ReviewHolding from './ReviewHolding.vue'
 import ReviewSources from './ReviewSources.vue'
+import ReviewDiscipline from './ReviewDiscipline.vue'
 import ReviewJournal from './ReviewJournal.vue'
 
 const props=defineProps<{csrf:string;confirmDiscard:()=>Promise<boolean>;instrument?:string;end?:string;revision?:unknown;resume?:{start:string;end:string;asset:string}}>()
@@ -19,7 +20,7 @@ const editor=ref<{dirty:boolean;busy:boolean}>()
 const dirty=computed(()=>!!editor.value?.dirty),saving=computed(()=>!!editor.value?.busy)
 defineExpose({dirty,busy:saving})
 const revealed=ref(false),cash=ref(false),inspection=ref('')
-const tabs={sources:'盈亏来源',cycles:'持仓周期',batches:'加仓复盘',holding:'持有与退出',journal:'决策记录'}
+const tabs={sources:'盈亏来源',cycles:'持仓周期',batches:'加仓复盘',holding:'持有与退出',discipline:'交易纪律',journal:'决策记录'}
 const cycles=['closed','held'] as const
 const card=ref<HTMLElement>()
 const changed=computed(()=>data.value&&(data.value.end!==end.value||data.value.start!==start.value||appliedAsset.value!==asset.value))
@@ -97,6 +98,14 @@ function saved(){
  const page=data.value?.journal?.page
  status.value='复盘版本已保存，原交易理由未修改。'
  void load(page)
+}
+async function byMonth(value:string){
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)||!data.value||!await allow()||!data.value)return
+ const last=new Date(Date.UTC(Number(value.slice(0,4)),Number(value.slice(5)),0)).toISOString().slice(0,10)
+ start.value=value+'-01'
+ end.value=last<data.value.today?last:data.value.today
+ status.value=''
+ await load()
 }
 async function byYear(e:Event){
  const input=e.target as HTMLSelectElement
@@ -216,6 +225,7 @@ onBeforeUnmount(()=>{
      <p>从零仓到清仓算一次。部分卖出仍计入在持周期，含已兑现部分。未归属周期的权益另列。逐个周期的成本和回落见「盈亏来源」。</p>
     </template>
     <ReviewBatches v-else-if="view==='batches'" :data="data"/>
+    <ReviewDiscipline v-else-if="view==='discipline'" :data="data" @month="byMonth"/>
     <ReviewHolding v-else-if="view==='holding'" :data="data"/>
     <template v-else>
      <p>截至期末 {{data.count}} 笔成交，{{data.inferred}} 条理由属系统推断，不能用来判断真实动机。</p>

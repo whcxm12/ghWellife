@@ -70,6 +70,7 @@ VARIANTS = {
     'authentication.check_access': ['1440', '768', '390', '320'],
     'recovery.stock': [f'{origin}-2026-12-{day}' for origin in ('overview', 'trades')
                        for day in (10, 15, 18)],
+    'stock_navigation.discipline_review': ['1440', '768', '390', '320'],
     'stock_navigation.personal_review': ['1440', '768', '390', '320'],
     'stock_navigation.cash_detail': ['390', '320'],
     'mobile.toggle_completion': ['390', '320'],

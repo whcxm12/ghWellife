@@ -25,13 +25,17 @@ def revision(db, rid):
 
 
 def _validate(ledger, fields):
-    if not isinstance(fields, dict) or set(fields) != {'intent','basis','invalid','budget','due','reviewed'}:
+    required = {'intent','basis','invalid','budget','due','reviewed'}
+    optional = {'expectation','fresh','impact','aligned'}
+    if not isinstance(fields, dict) or not required <= fields.keys() <= required|optional:
         raise ValueError('请检查决策字段。')
-    note = dict(fields)
-    for field in ('intent','basis','invalid','budget','due'):
+    note = {**dict.fromkeys(optional,''),**fields}
+    for field in (required|optional)-{'reviewed'}:
         if not isinstance(note[field], str) or len(note[field]) > 500:
             raise ValueError('决策文本每项最多 500 字。')
         note[field] = note[field].strip()
+    if any(note[q] not in ('','是','否','待核实') for q in ('fresh','aligned')):
+        raise ValueError('请核对加仓复核选项。')
     if note['intent'] not in INTENTS or not note['basis'] or type(note['reviewed']) is not bool:
         raise ValueError('请选择决策类型并填写依据。')
     if note['budget']:
@@ -42,7 +46,7 @@ def _validate(ledger, fields):
     return note
 
 
-def save_decision(ledger, data, create_trade=None):
+def save_decision(ledger, data, create_trade=None, *, verify=None):
     """The transaction also covers an optional new trade, including network retries."""
     op = data.get('operation')
     if not isinstance(op, str) or not re.fullmatch('[A-Za-z0-9-]{16,80}', op):
@@ -59,6 +63,9 @@ def save_decision(ledger, data, create_trade=None):
             if signature != existing[0]:
                 raise ValueError('该操作已保存，内容已变化，请刷新核对。')
             return existing[1]
+        check = verify(db,fields['budget']) if verify else None
+        if check:
+            fields['check'] = check
         rid = create_trade()['id'] if create_trade else data.get('record_id')
         if type(rid) is not int or not 0 < rid < 2**63:
             raise ValueError('成交引用无效。')
@@ -74,7 +81,7 @@ def save_decision(ledger, data, create_trade=None):
         if fields['due'] and fields['due'] < trade['occurred_at'][:10]:
             raise ValueError('复核日期不能早于成交日。')
         origin = '随成交录入' if create_trade and now.date().isoformat()==trade['occurred_at'][:10] else '事后补记'
-        fields.update(origin=origin, recorded=now.isoformat(timespec='seconds'), revision=rev, version=n+1)
+        fields.update(origin=origin, recorded=now.isoformat(timespec='microseconds'), revision=rev, version=n+1)
         db.execute('INSERT INTO stock_decisions VALUES (?,?,?,?)',
                    (op,signature,rid,json.dumps(fields,ensure_ascii=False)))
         return rid
