@@ -21,7 +21,7 @@ class StockHTTPMixin:
                 else:
                     self.send_json(report, include_body=include_body)
             elif path.endswith('/history'):
-                self.send_json(self.stock_module.ledger.history(), include_body=include_body)
+                self.send_json(self.stock_module.ledger.history(), include_body=include_body, allow_gzip=True)
             elif path.endswith('/template'):
                 body=self.stock_module.ledger.workbook_template()
                 self.send_response(200)
@@ -36,7 +36,11 @@ class StockHTTPMixin:
                 try:
                     query=parse_qs(urlsplit(self.path).query)
                     if path.endswith('/export-view'):
-                        result=self.stock_module.ledger.export_view({k:v[0] for k,v in query.items()})
+                        preview = query.pop('preview', None)
+                        if preview not in (None, ['summary']):
+                            raise ValueError('请选择有效的导出预览方式。')
+                        result = self.stock_module.ledger.export_view(
+                            {k:v[0] for k,v in query.items()}, summary=preview == ['summary'])
                     elif path.endswith('/profit'):
                         result = self.stock_module.ledger.period_profit(
                             query.get('period', ['month'])[0], query.get('anchor', [None])[0] or self.dashboard_now().date().isoformat(),
@@ -48,7 +52,8 @@ class StockHTTPMixin:
                             # UI rows do not need the original workbook cells.
                             for row in result['records'] + result['repos']:
                                 row.pop('source', None)
-                    self.send_json(result, include_body=include_body)
+                    audit = path.endswith('/stock') and self.headers.get('X-Stock-View') == 'audit'
+                    self.send_json(result, include_body=include_body, allow_gzip=audit)
                 except ValueError as error: self.send_json({'error':str(error)},400,include_body=include_body)
         return True
 

@@ -7,7 +7,9 @@ import {stockLabel} from './stock-types'
 import {basePath} from './main'
 interface Stock {exchange:string;code:string;name:string;cycles:{id:number;ordinal:number}[]}
 interface Filters {stock:string;cycle_id?:number;start:string;end:string;kind:string;cutoff?:string}
-interface View {records:{id:number}[];daily_bars:unknown[];profit:{profit:string|null;explanation:string};generated_at:string;notes:string;formula:string;contributions:{record_id:number;explanation:string;opening_prices_text:string;closing_prices_text:string}[]}
+interface Report {profit:{profit:string|null;explanation:string};notes:string;formula:string;contributions:{record_id:number;explanation:string;opening_prices_text:string;closing_prices_text:string}[]}
+interface View extends Report {record_count:number;daily_bar_count:number}
+interface Details extends Report {records:{id:number}[];daily_bars:unknown[]}
 const props=defineProps<{csrf:string;stocks:Stock[];stockKey:string;cycleId?:number;cutoff:string;revision:unknown;group?:string;management?:boolean;stale:boolean}>()
 const emit=defineEmits<{filtered:[records:unknown[]|null]}>()
 const route=useRoute(),router=useRouter()
@@ -33,7 +35,13 @@ let generation=0
 onBeforeUnmount(()=>{generation++})
 async function refresh(){const own=++generation;error.value='';message.value='';loading.value=true;view.value=null;emit('filtered',null);try{
  const query=new URLSearchParams();Object.entries(current.value).forEach(([k,v])=>{if(v!==undefined&&v!=='')query.set(k,String(v))})
- const result=await request<View>(basePath,'stock/export-view?'+query.toString());if(own!==generation)return;view.value=result;emit('filtered',result.records)
+ if(props.management)query.set('preview','summary')
+ const result=await request<View|Details>(basePath,'stock/export-view?'+query.toString())
+ if(own!==generation)return
+ if('records' in result){
+   view.value={...result,record_count:result.records.length,daily_bar_count:result.daily_bars.length}
+   emit('filtered',result.records)
+ }else view.value=result
  }catch(e){if(own===generation)error.value=(e as Error).message}finally{if(own===generation)loading.value=false}}
 watch([current,()=>props.revision],refresh,{immediate:true})
 watch(()=>custom.stock,()=>{custom.cycle_id=undefined})
@@ -48,7 +56,7 @@ async function download(filters:Filters){if(busy.value)return;busy.value=true;er
 <a-button @click="resetFilters">重置筛选</a-button>
 </div>
 <div class="result-tools">
-<p v-if="loading" role="status">正在读取筛选结果…</p><template v-if="view"><p>当前结果：{{view.records.length}} 条业务记录<span v-if="management">，{{view.daily_bars.length}} 条行情</span>。区间股票盈亏：¥{{view.profit.profit??'估值不完整'}}</p><p v-if="management">{{view.profit.explanation}}</p><p v-if="!view.records.length&&!view.daily_bars.length">当前没有匹配记录。仍可下载含条件、表头与区间说明的工作簿。</p><details v-if="management"><summary>查看计算说明与价格日期</summary><p>{{view.formula}}</p><p>{{view.notes}}</p><article v-for="r in view.contributions" :key="r.record_id"><p>#{{r.record_id}}：{{r.explanation}}</p><p>期初：{{r.opening_prices_text}}</p><p>期末：{{r.closing_prices_text}}</p></article></details></template>
+<p v-if="loading" role="status">正在读取筛选结果…</p><template v-if="view"><p>当前结果：{{view.record_count}} 条业务记录<span v-if="management">，{{view.daily_bar_count}} 条行情</span>。区间股票盈亏：¥{{view.profit.profit??'估值不完整'}}</p><p v-if="management">{{view.profit.explanation}}</p><p v-if="!view.record_count&&!view.daily_bar_count">当前没有匹配记录。仍可下载含条件、表头与区间说明的工作簿。</p><details v-if="management"><summary>查看计算说明与价格日期</summary><p>{{view.formula}}</p><p>{{view.notes}}</p><article v-for="r in view.contributions" :key="r.record_id"><p>#{{r.record_id}}：{{r.explanation}}</p><p>期初：{{r.opening_prices_text}}</p><p>期末：{{r.closing_prices_text}}</p></article></details></template>
 <a-button :disabled="!view||loading||stale" :loading="busy" @click="download(current)">导出当前筛选结果</a-button></div>
 <details v-if="management"><summary>指定另一组范围导出</summary><form @submit.prevent="download(custom)" class="filters">
 <label for="export-custom-stock">指定股票<a-select id="export-custom-stock" v-model="custom.stock"><a-option value="">全部股票</a-option><a-option v-for="s in stocks" :key="s.exchange+s.code" :value="s.exchange+s.code">{{stockLabel(s)}}</a-option></a-select></label>

@@ -242,11 +242,22 @@ def check_funds_and_profit(stock):
     assert (['开始日期', '2025-04-01']) in [values for _, values in sheets['查询条件']]
     stock.go('数据管理')
     expect(page.locator('.stock-import')).to_be_visible()
-    stock.button('指定导出').click()
+    with page.expect_response(lambda r: 'stock/export-view' in r.url) as preview:
+        stock.button('指定导出').click()
+    summary = preview.value.json()
+    assert 'daily_bars' not in summary and 'records' not in summary
+    assert summary['daily_bar_count'] == 1
+    expect(page.locator('.result-tools')).to_contain_text(
+        f"{summary['record_count']} 条业务记录，1 条行情")
+    expect(page.locator('.result-tools')).to_contain_text(summary['profit']['explanation'])
+    expect(page.locator('.result-tools')).to_contain_text(summary['formula'])
     page.get_by_text('指定另一组范围导出', exact=True).click()
     with page.expect_download() as specified:
         stock.button('导出指定范围').click()
     assert specified.value.failure() is None
+    book = read_workbook(specified.value.path().read_bytes())
+    assert len(book['业务记录']) == summary['record_count'] + 1
+    assert len(book['日K行情']) == 2 and '2025-03-31' in book['日K行情'][1][1]
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
 
 

@@ -5,6 +5,31 @@ from mywellife.stock import StockLedger
 from mywellife.xlsx import read_workbook
 
 class StockExportTest(unittest.TestCase):
+    def test_preview_counts_only_effective_quotes_and_matches_workbook(self):
+        from mywellife.xlsx import workbook
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = StockLedger(Path(folder)/'stock.sqlite3')
+            days = ('2026-01-05', '2026-01-06')
+            rows = [['SH', code, '样例', day, '10', '12', '9', '11', '100']
+                    for code in ('600001', '600002') for day in days]
+            draft = ledger.preview_daily_bars(workbook({'日K': [ledger.daily_bar_headers(), *rows]}))
+            ledger.confirm_daily_bars(draft['token'], [2, 3, 4, 5], actor='demo')
+            ledger.void_daily_bar('SH', '600001', days[0], reason='样例', actor='demo')
+            for filters, count in [({}, 3), ({'stock': 'SH600001'}, 1), ({'kind': 'trade'}, 0),
+                                   ({'end': days[0]}, 1), ({'start': days[1], 'kind': 'daily_bar'}, 2),
+                                   ({'stock': 'SH600002', 'cycle_id': 1}, 0), ({'cutoff': days[0]}, 1)]:
+                summary = ledger.export_view(filters, summary=True)
+                self.assertNotIn('daily_bars', summary)
+                self.assertNotIn('records', summary)
+                self.assertEqual(summary['daily_bar_count'], count)
+                full = ledger.export_view(filters)
+                self.assertEqual(full['profit'], summary['profit'])
+                self.assertEqual(len(full['daily_bars']), count)
+                book = read_workbook(ledger.export_workbook(filters, actor='demo'))
+                self.assertEqual(len(book['日K行情']), count + 1)
+            ledger.restore_daily_bar('SH', '600001', days[0], reason='样例', actor='demo')
+            self.assertEqual(ledger.export_view({}, summary=True)['daily_bar_count'], 4)
+
     def test_workbook_wraps_long_explanations_and_preserves_literal_dates_codes(self):
         from io import BytesIO
         from zipfile import ZipFile
@@ -57,18 +82,26 @@ class StockExportTest(unittest.TestCase):
             server=create_server(port=0,base_path='/nested/life/',account=Account('demo','fictional-test-password'),data_file=Path(folder)/'tasks.json')
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-            def request(path,data=None):
+            def request(path,data=None,*,encoding=None,view=None):
                 req=urllib.request.Request(f'http://127.0.0.1:{server.server_port}/nested/life/api/'+path,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json'})
+                if encoding: req.add_header('Accept-Encoding',encoding)
+                if view: req.add_header('X-Stock-View',view)
                 try: response=client.open(req)
                 except urllib.error.HTTPError as error: response=error
                 with response: return response.status,response.read(),response.headers
             try:
                 self.assertEqual(request('stock/export-view')[0],401)
+                self.assertEqual(request('stock/export-view?preview=summary')[0],401)
                 self.assertEqual(request('stock/export',{})[0],401)
                 token=json.loads(request('session')[1])['csrf_token']
                 request('login',dict(username='demo',password='fictional-test-password',csrf_token=token))
                 token=json.loads(request('session')[1])['csrf_token']
                 self.assertEqual(request('stock/export',dict(filters={}))[0],403)
+                self.assertIn('daily_bars', json.loads(request('stock/export-view')[1]))
+                summary = json.loads(request('stock/export-view?preview=summary')[1])
+                self.assertEqual((summary['record_count'], summary['daily_bar_count']), (0, 0))
+                self.assertNotIn('daily_bars', summary)
+                self.assertEqual(request('stock/export-view?preview=invalid')[0],400)
                 code,body,headers=request('stock/export',dict(filters=dict(start='2026-01-01',end='2026-02-01',kind='trade'),csrf_token=token))
                 self.assertEqual(code,200)
                 self.assertIn('attachment',headers['Content-Disposition'])
@@ -76,8 +109,29 @@ class StockExportTest(unittest.TestCase):
                 self.assertEqual(len(sheets['业务记录']),1)
                 self.assertEqual(request('stock/export-view?start=2026-02-01&end=2026-01-01')[0],400)
                 self.assertEqual(request('stock/export',dict(filters=dict(kind='audit'),csrf_token=token))[0],400)
+                self.check_large_stock_reads(server.RequestHandlerClass.stock_module.ledger, request)
             finally:
                 server.shutdown();server.server_close();thread.join()
+
+    def check_large_stock_reads(self, ledger, request):
+        import gzip
+        from mywellife.xlsx import workbook
+        rows = [['SH', str(600000+i), '样例', '2026-01-06', '10', '12', '9', '11', '100'] for i in range(40)]
+        draft = ledger.preview_daily_bars(workbook({'日K': [ledger.daily_bar_headers(), *rows]}))
+        ledger.confirm_daily_bars(draft['token'], list(range(2, 42)), actor='demo')
+        for path, view in [('stock/history', None), ('stock', 'audit')]:
+            status, plain, headers = request(path, view=view, encoding='br, gzip;q=0')
+            self.assertEqual(status, 200)
+            self.assertNotIn('Content-Encoding', headers)
+            status, encoded, headers = request(path, view=view, encoding='br, gzip')
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get('Content-Encoding'), 'gzip')
+            self.assertEqual(headers.get('Vary'), 'Accept-Encoding')
+            self.assertEqual(headers.get('Cache-Control'), 'no-store')
+            self.assertEqual(int(headers['Content-Length']), len(encoded))
+            self.assertLess(len(encoded), len(plain))
+            self.assertEqual(gzip.decompress(encoded), plain)
+        self.assertNotIn('Content-Encoding', request('stock', encoding='gzip')[2])
 
 
     def test_bonus_rights_and_holding_cycles_each_include_cash_without_duplicate_rows(self):

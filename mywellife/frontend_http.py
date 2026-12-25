@@ -1,5 +1,7 @@
 """Bounded JSON transport shared by same-origin frontend adapters."""
+import gzip
 import json
+import re
 
 
 def unique_object(pairs):
@@ -11,9 +13,23 @@ def unique_object(pairs):
     return result
 
 
-def send_json(handler, data, status=200, cookies=(), include_body=True):
+def _accepts_gzip(headers):
+    for field in headers.get_all('Accept-Encoding', []):
+        for item in field.lower().split(','):
+            match = re.fullmatch(r'gzip(?:\s*;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?', item.strip())
+            if match:
+                return float(match[1] or '1') > 0
+    return False
+
+
+def send_json(handler, data, status=200, cookies=(), include_body=True, *, allow_gzip=False):
     body = json.dumps(data, ensure_ascii=False).encode('utf-8')
     handler.send_response(status)
+    if allow_gzip:
+        handler.send_header('Vary', 'Accept-Encoding')
+        if len(body) >= 4096 and _accepts_gzip(handler.headers):
+            body = gzip.compress(body, compresslevel=5, mtime=0)
+            handler.send_header('Content-Encoding', 'gzip')
     handler.send_header('Content-Type', 'application/json; charset=utf-8')
     handler.send_header('Content-Length', str(len(body)))
     handler.send_header('Cache-Control', 'no-store')

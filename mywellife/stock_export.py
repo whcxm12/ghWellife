@@ -31,7 +31,26 @@ def table(rows, fields):
 
 
 class StockExportMixin:
-    def export_view(self, filters=None):
+    def _count_export_bars(self, stock, start, end):
+        # Quote corrections cannot change the key. Only the latest void/restore matters.
+        with self.connect() as connection:
+            self._market_schema(connection)
+            self._history_schema(connection)
+            stock_filter = ' AND exchange=? AND code=?' if stock else ''
+            params = (start, end, stock[:2], stock[2:]) if stock else (start, end)
+            return connection.execute("""
+                WITH latest AS (
+                    SELECT MAX(id) AS id FROM stock_revisions
+                    WHERE object_type='daily_bar' GROUP BY object_id
+                )
+                SELECT COUNT(*) FROM stock_bars
+                WHERE day BETWEEN ? AND ?
+                AND exchange || ':' || code || ':' || day NOT IN (
+                    SELECT object_id FROM stock_revisions JOIN latest USING(id) WHERE voided=1
+                )
+            """ + stock_filter, params).fetchone()[0]
+
+    def export_view(self, filters=None, *, summary=False):
         from .stock import BEIJING, money
         filters = {} if filters is None else filters
         if not isinstance(filters,dict) or set(filters)-{'stock','cycle_id','start','end','kind','cutoff'}:
@@ -53,12 +72,13 @@ class StockExportMixin:
             end = min(end, self._day(filters['cutoff']))
         start = self._day(filters.get('start') or '1900-01-01')
         if start>end or start<'0002-01-01': raise ValueError('开始日期不能晚于结束日期。')
-        state=self.snapshot(end, view='full' if 'daily_bar' in kinds and not cycle else 'workspace')
+        include_bars = 'daily_bar' in kinds and not cycle
+        state=self.snapshot(end, view='full' if include_bars and not summary else 'workspace')
         def belongs(r):
             return (not stock or r.get('exchange','')+r.get('code','')==stock) and (cycle is None or r.get('cycle_id')==cycle or cycle in r.get('entitlement_cycle_ids',[]))
         raw=[r for r in state['records'] if belongs(r) and r['kind'] in kinds and start<=r['occurred_at'][:10]<=end]
         rows=[]
-        for r in raw:
+        for r in (() if summary else raw):
             item={key:r[key] for key,_ in FIELDS if key in r}
             for key in ('kind','recorded_at','holding_days','repo_id','term_days','record_date','attribution_status','allocation_method','entitlement_cycle_ids'):
                 if key in r: item[key]=r[key]
@@ -67,7 +87,7 @@ class StockExportMixin:
             item['kind_label']=KINDS[r['kind']]
             item['entitlement_cycles']='、'.join(map(str,r.get('entitlement_cycle_ids',[]))) or ('待确认' if r.get('attribution_status')=='pending' else '')
             rows.append(item)
-        bars=[{k:r.get(k,'') for k,_ in BAR_FIELDS} for r in state['daily_bars'] if 'daily_bar' in kinds and not cycle and (not stock or r['exchange']+r['code']==stock) and start<=r['date']<=end]
+        bars=[{k:r.get(k,'') for k,_ in BAR_FIELDS} for r in state['daily_bars'] if (not stock or r['exchange']+r['code']==stock) and start<=r['date']<=end]
         report=self.period_profit(start=start,end=end)
         # Period contributions include opening lots even when their purchase predates start.
         # Identity is read from the same effective snapshot; no matching is summed twice.
@@ -86,8 +106,10 @@ class StockExportMixin:
         total={key:money(sum((Decimal(r[key]) for r in exact),Decimal(0))) for key in ('realized','opening_unrealized','closing_unrealized','net_dividend')}
         total['profit']=None if any(r['profit'] is None for r in contributions) else money(sum((Decimal(r['profit']) for r in exact),Decimal(0)))
         total.update(label='筛选范围合计',explanation=f"{total['realized']} + {total['closing_unrealized']} − {total['opening_unrealized']} + {total['net_dividend']} = {total['profit'] if total['profit'] is not None else '估值不完整'}")
+        detail = (dict(record_count=len(raw), daily_bar_count=self._count_export_bars(stock, start, end) if include_bars else 0)
+                  if summary else dict(records=rows, daily_bars=bars))
         return dict(filters=dict(stock=stock,cycle_id=cycle,start=start,end=end,kind=kind),
-            generated_at=datetime.now(BEIJING).isoformat(timespec='seconds'),records=rows,daily_bars=bars,
+            generated_at=datetime.now(BEIJING).isoformat(timespec='seconds'),**detail,
             contributions=contributions,profit=total,formula=report['formula'],opening_date=report['opening_date'],
             notes='业务记录按实际发生日筛选；区间盈亏按同类型的事件贡献计算，含期初已有批次的浮盈变动。买入展示的已实现盈亏仅供逐笔查看，汇总只计卖出端一次。红股可能同时归属持仓周期和权益周期，单次查询每条记录只列一次。逆回购及资金流水不计入股票盈亏；周期筛选不包含账户资金、逆回购或日K。行情价格仅取边界日或此前最近价；缺价不计为零。金额按完整精度成本计算，单股成本价仅展示取舍。盈亏合计先以完整精度加总再取分，可能与逐行已取分值之和相差一分。')
 

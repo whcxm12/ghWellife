@@ -9,8 +9,8 @@ from pathlib import PurePosixPath
 from urllib.parse import urlencode, urlsplit
 
 class FrontendHandlerMixin:
-    def send_json(self, data, status=200, cookies=(), include_body=True):
-        return send_json(self, data, status, cookies, include_body)
+    def send_json(self, data, status=200, cookies=(), include_body=True, *, allow_gzip=False):
+        return send_json(self, data, status, cookies, include_body, allow_gzip=allow_gzip)
 
     def read_json(self, **errors):
         return read_json(self, **errors)
