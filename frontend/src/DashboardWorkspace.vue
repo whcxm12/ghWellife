@@ -39,7 +39,7 @@ async function load(){
 onMounted(load)
 </script>
 <template>
-  <a-alert v-if="error" type="error" role="alert">{{error}} <a-button @click="load">重新加载概览</a-button></a-alert>
+  <a-alert class="workspace-alert" v-if="error" type="error" role="alert">{{error}} <a-button @click="load">重新加载概览</a-button></a-alert>
   <TodayWorkspace :csrf="csrf" overview @changed="load">
     <template #metrics>
       <router-link class="summary-card" to="/goals/week/">

@@ -76,8 +76,10 @@ onMounted(load)
   <p v-if="error" role="alert">{{error}}</p>
   <p v-if="busy" role="status">正在核对记录…</p>
   <fieldset :disabled="busy||verifying">
-   <label>记录类型<select v-model="kind" @change="limit=12;detail=undefined"><option value="">全部</option><option v-for="(v,k) in kinds" :key="k" :value="k">{{v}}</option></select></label>
-   <a-button @click="load">重新读取日志</a-button>
+   <div class="ledger-controls">
+    <label>记录类型<select v-model="kind" @change="limit=12;detail=undefined"><option value="">全部</option><option v-for="(v,k) in kinds" :key="k" :value="k">{{v}}</option></select></label>
+    <a-button @click="load">重新读取日志</a-button>
+   </div>
    <p v-if="!results.length&&!busy&&!error">暂无改动记录</p>
    <article v-for="(e,i) in results.slice(0,limit)" :key="e.id+i">
     <strong>{{kinds[e.kind]}} #{{e.object_id}} · {{actions[e.operation]||label(e.operation,'变更')}}</strong>
@@ -95,13 +97,18 @@ onMounted(load)
    </div>
    <p v-if="detail.creation&&detail.allowed">撤回新建会将事项移入回收站，标签将停用。</p>
    <p v-if="detail.reason">{{detail.reason}}</p>
-   <a-button v-if="detail.allowed" :disabled="busy" @click="undo">{{verifying?'核实撤回结果':'撤回此次变更'}}</a-button>
-   <a-button :disabled="busy||verifying" @click="detail=undefined">收起影响</a-button>
+   <div class="ledger-controls">
+    <a-button v-if="detail.allowed" :disabled="busy" @click="undo">{{verifying?'核实撤回结果':'撤回此次变更'}}</a-button>
+    <a-button :disabled="busy||verifying" @click="detail=undefined">收起影响</a-button>
+   </div>
   </section>
  </section>
 </template>
 <style scoped>
 .ledger{margin-top:18px;min-width:0;overflow-wrap:anywhere}fieldset{border:0;padding:0;min-width:0}
 article,.impact{padding:12px 0;border-top:1px solid #ddd}
-select,.arco-btn{max-width:100%;margin:4px;min-height:40px}
+.ledger-controls,label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.ledger-controls{margin:12px 0}
+select,.arco-btn{min-height:40px;max-width:100%}
+select{color:inherit;background:white;border:var(--line);border-radius:7px;padding:0 12px}
 </style>

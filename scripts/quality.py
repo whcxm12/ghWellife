@@ -68,6 +68,7 @@ VARIANTS = {
     'plan_history.check_plan_history': ['1440', '768', '390', '320'],
     'plan_history.check_legacy_details': ['1440', '768', '390', '320'],
     'authentication.check_access': ['1440', '768', '390', '320'],
+    'authentication.check_common_layout': ['1440', '768', '390', '320'],
     'recovery.stock': [f'{origin}-2026-12-{day}' for origin in ('overview', 'trades')
                        for day in (10, 15, 18)],
     'stock_navigation.discipline_review': ['1440', '768', '390', '320'],

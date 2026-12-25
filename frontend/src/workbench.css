@@ -9,6 +9,7 @@ body{
 .topbar{gap:16px}.brand{font-size:20px;min-width:180px}.brand-mark{width:32px;height:32px;border-radius:10px;font-size:20px}
 .topbar-caption,.breadcrumb,.muted,.side-empty,.empty-state,.task-meta,.count{color:var(--quiet)}
 .breadcrumb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:18px}
+.sidebar a,.breadcrumb{overflow-wrap:anywhere}
 .breadcrumb a:hover{color:var(--accent)}.breadcrumb svg{font-size:12px}
 .sidebar{padding:16px 12px}.sidebar>nav,.sidebar>nav>ul{min-height:100%;display:flex;flex-direction:column}
 .sidebar ul{margin:0}.sidebar li+li{margin-top:4px}.sidebar ul ul{padding-left:0}
@@ -53,7 +54,12 @@ body{
 .summary-card .summary-icon.calendar-icon{background:#ecf1ff;color:#4576eb}
 .summary-card .summary-icon.rock-icon,.task-row .rock-tag{background:#fff3db;color:#a55b05}
 .summary-card strong{letter-spacing:-.6px;max-width:100%;overflow-wrap:anywhere}
-.asset-total strong{font-size:clamp(17px,1.5vw,24px);max-width:calc(100% - 48px)}
+.asset-total{container-type:inline-size}
+.asset-total strong{font-size:clamp(17px,1.5vw,24px);max-width:calc(100% - 54px)}
+@container (max-width:260px){
+ .asset-total .summary-icon{display:none}
+ .asset-total strong{max-width:100%}
+}
 .workspace-grid{grid-template-columns:minmax(0,1.88fr) minmax(285px,1fr)}
 .workspace-side.goals-aside{display:grid;grid-template-columns:1fr}
 .workspace-side .surface,.workspace-grid .surface{padding:var(--panel-pad)}
@@ -76,15 +82,15 @@ body{
 .completed-row .plan-check .task-marker{background:var(--accent);color:white;border:0}
 .completed-row .task-title{text-decoration:line-through;color:var(--quiet)}
 .goal-item{display:block;padding:16px 0 12px;overflow-wrap:anywhere}.goal-item+.goal-item{border-top:var(--line)}
+.goal-item .spread{flex-wrap:wrap;gap:6px 10px}
 .goal-item b{font-weight:500}.goal-item .muted{font-size:12px}
 .goal-item:hover,.portfolio-grid a:hover strong{color:var(--accent)}
-.portfolio{margin-block:var(--panel-gap)}.portfolio p{font-size:13px;margin:10px 0}
+.portfolio{container-type:inline-size;margin-block:var(--panel-gap)}.portfolio p{font-size:13px;margin:10px 0}
 .portfolio-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .portfolio-grid a{color:var(--quiet);border-left:var(--line);padding-left:20px;font-size:13px}
 .portfolio-grid a:first-child{border:0;padding:0}
-.portfolio-grid strong{display:block;font-size:20px;color:var(--ink);margin-top:5px;overflow-wrap:anywhere}
+.portfolio-grid strong{display:block;font-size:clamp(16px,1.45vw,20px);color:var(--ink);margin-top:5px;overflow-wrap:anywhere}
 @media(max-width:1250px){
- .asset-total .summary-icon{display:none}.asset-total strong{max-width:100%}
  .home-metrics .summary-icon,.home-metrics .metric-ring{right:10px}
 }
 @media(max-width:1080px){
@@ -97,15 +103,20 @@ body{
  .summary-grid .summary-card{padding:12px;min-height:74px}
  .summary-grid .summary-card .muted,.daily-metrics .summary-icon,.daily-metrics .metric-ring{display:none}
  .summary-grid .summary-card>span:not(.summary-icon){font-size:13px}.summary-card strong{font-size:21px}
- .asset-total strong{font-size:17px}.daily-metrics .summary-card{text-align:center;align-items:center;padding:8px 3px}
+ .asset-total strong{font-size:clamp(13px,10cqi,17px)}.daily-metrics .summary-card{text-align:center;align-items:center;padding:8px 3px}
  .home-metrics .summary-icon{width:30px;height:30px;font-size:17px}.home-metrics .metric-ring{display:none}
  .workspace-side.goals-aside{grid-template-columns:minmax(0,1fr)}
  .today-heading{gap:6px}.today-heading .arco-btn{font-size:12px;padding-inline:8px}.heading-actions{gap:6px}
  .today-panel .task-tabs .arco-btn{padding-inline:6px;font-size:12px}
- .today-panel .task-row{gap:5px}.portfolio-grid strong{font-size:16px}.portfolio-grid a{padding-left:10px}
+ .today-panel .task-row{gap:5px}.portfolio-grid a{padding-left:10px}
 }
 
 /* 任务工作区的原生字段，保留 Arco 组合控件自己的样式。 */
 :where(.tasks-workspace,.goal-grid,.workspace-form) :where(input,select,textarea):not([class]):not([type=checkbox],[type=radio],[type=color]){
   font:inherit;border:1px solid var(--color-border-3);border-radius:6px;padding:6px 8px
+}
+
+@container (max-width:380px){
+ .portfolio-grid{grid-template-columns:1fr}
+ .portfolio-grid a{border:0;padding:0}
 }

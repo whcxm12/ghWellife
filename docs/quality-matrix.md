@@ -31,7 +31,7 @@
 |AC-25|P10 P13|R6|05|更正可追溯，冲突被拒且原有结果保留|stock_flow.check_trade_drafts_and_correction test_stock_history.test_funding_distribution_repo_and_bar_history_conflicts|
 |AC-26|P01 P04.1 P05|R1 R3|01 03 04|未知页面显示 404，栏目搜索可重置，登记入口由书签恢复|workbench.check_read_recovery workbench.check_workspaces|
 |AC-27|P04.1|R3|03|读取超时或 500 后只读重试恢复任务列表|network_failures.read_retry|
-|AC-28|P01 P14|R1|07|12 个工作区四档宽度无整页横向溢出，登录与登记模块另查|workbench.check_responsive authentication.check_access|
+|AC-28|P01 P02 P07 P14|R1 R4|07|12 个工作区及登录四档宽度无整页横向溢出，另查大额摘要、长模型名、编辑按钮间距、错误重试、登记模块长标题与进度|workbench.check_responsive authentication.check_access authentication.check_common_layout|
 |AC-29|P03|R2 R3|TM01|按原集合回读历史，未知值与当前信息分开，读失败可重试|plan_history.check_plan_history test_task_upgrade.test_history_retains_missing_and_deleted_without_substituting_current test_task_upgrade.test_history_uses_beijing_cutoff_and_only_dated_evidence test_task_upgrade.test_reopen_cannot_invent_old_plan_status|
 |AC-30|P04.1 P04.2 P04.3 P04.4 P04.5 P04.6|R2 R3 R7|TM01|旧任务及归属、想法、维护规则、回收站、计划与紧急性设置能从工作区服务回读，编号不复用|plan_history.check_legacy_details test_task_upgrade.test_missing_references_are_never_reused_by_new_entities|
 |AC-31|P05 P06|R3|TM01|升级重跑保留目标原关联、进度与总结原文，中断后能重新打开原件|plan_history.check_legacy_details test_task_upgrade.test_upgrade_twice_preserves_identity_and_progress test_task_upgrade.test_interrupted_upgrade_reopens_original_and_retries test_task_upgrade.test_non_object_source_must_not_become_empty_workbench|

@@ -237,7 +237,7 @@ onUnmounted(() => {
       <div class="brand-mark">W</div>
       <h1>MyWellife</h1>
       <h2>登录工作台</h2>
-      <a-alert v-if="error" type="error" role="alert">{{ error }}</a-alert>
+      <a-alert class="workspace-alert" v-if="error" type="error" role="alert">{{ error }}</a-alert>
       <form @submit.prevent="login">
         <label for="username">账户名</label>
         <a-input v-model="username" :input-attrs="{ id:'username', autocomplete:'username', required:true }" :disabled="loginPending"/>
@@ -287,7 +287,7 @@ onUnmounted(() => {
       </nav>
     </aside>
     <main id="content" class="content" :inert="menuOpen" tabindex="-1">
-      <a-alert v-if="error" type="error" role="alert">{{ error }}</a-alert>
+      <a-alert class="workspace-alert" v-if="error" type="error" role="alert">{{ error }}</a-alert>
       <nav class="breadcrumb" aria-label="面包屑">
         <router-link to="/">MyWellife</router-link>
         <template v-if="parentItem"><IconRight/><router-link :to="pageRoute(parentItem.path)">{{parentItem.label}}</router-link></template>
