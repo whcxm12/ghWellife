@@ -7,7 +7,7 @@ import {basePath} from './main'
 import {createQuoteDraft,type QuoteSession,type WorkbookDraft} from './stock-workbook-draft'
 import StockDiscardDialog from './StockDiscardDialog.vue'
 import {stockQuery,fundsTabForRecord,recordDestination} from './stock-query'
-import type {RecordItem,State} from './stock-types'
+import {stockLabel,type RecordItem,type State} from './stock-types'
 import StockHoldings from './StockHoldings.vue'
 import StockCash from './StockCash.vue'
 import StockReview from './StockReview.vue'
@@ -299,8 +299,9 @@ function begin(){editing.value=true;message.value=''}
     <template v-if="page==='trades'||page==='detail'||(page==='funds'&&fundsTab!=='cash')">
       <StockExport :stale="loading||!!readError" :key="page+tab" :csrf="csrf" :stocks="state.stocks" :stock-key="symbolKey" :cycle-id="cycleId" :cutoff="cutoff" :group="group" :revision="state" @filtered="applyRecords">
     <template v-if="page==='trades'||(page==='funds'&&fundsTab==='equity')">
-      <label>筛选股票 <select :value="symbolKey" @change="changeStock"><option value="">全部股票</option><option v-for="s in state.stocks" :key="s.exchange+s.code" :value="s.exchange+s.code">{{s.name||s.code}} · {{s.exchange}}{{s.code}}</option></select></label>
+      <label>筛选股票 <select :value="symbolKey" @change="changeStock"><option value="">全部股票</option><option v-for="s in state.stocks" :key="s.exchange+s.code" :value="s.exchange+s.code">{{stockLabel(s)}}</option></select></label>
       <label>交易周期 <select v-model="cycle" :disabled="!stock"><option value="">全部周期</option><option v-for="c in stock?.cycles||[]" :value="String(c.id)" :key="c.id">第 {{c.ordinal}} 周期</option></select></label>
+      <p v-if="stock" class="selected-stock">已选股票 · {{stockLabel(stock)}}</p>
     </template>
       </StockExport>
       <StockRecords :title="page==='funds'?'资金与权益记录':page==='detail'?'个股记录':'成交列表'" :records="records" :selected="selected" :selected-id="selectedId" @select="selectRecord" @correct="correct"/>
@@ -345,16 +346,29 @@ function begin(){editing.value=true;message.value=''}
 </section>
 </template>
 <style scoped>
-.stock-content{display:grid;gap:14px;min-width:0}.stock-workspace{display:grid;min-width:0;gap:14px}.page-heading{margin-bottom:0}.actions,.cutoff{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.metrics{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr))}
-.metrics>*{background:var(--color-bg-2);border:1px solid var(--color-border-2);border-radius:8px;padding:18px}
-.asset-detail summary{cursor:pointer}.metrics strong,.metrics span{display:block}.metrics strong{font-size:23px;overflow-wrap:anywhere}.actions a,.position-row strong{color:rgb(var(--primary-6))}
-.position-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--color-border-2)}select,input{max-width:100%;border:1px solid var(--color-border-2);background:var(--color-bg-2);padding:6px;border-radius:4px}.stock-workspace>*{min-width:0}
+.stock-content{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--panel-gap);min-width:0}
+.stock-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;overflow-wrap:anywhere}
+.page-heading{margin-bottom:0;flex-wrap:wrap}
+.page-heading>div:first-child{flex:0 1 auto;min-width:0}
+.page-heading h1{line-height:1.4;margin:0}
+.page-heading .muted{margin:6px 0 0}
+.page-heading .actions{flex-shrink:0;max-width:100%}
+.actions,.cutoff{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+/* 数字按完整金额占宽，空间不足时让整张卡换行。 */
+.metrics{display:flex;flex-wrap:wrap;gap:12px}
+.metrics>*{flex:1 1 165px;max-width:100%;overflow-wrap:break-word;background:var(--color-bg-2);border:var(--line);border-radius:var(--radius);padding:var(--panel-pad)}
+.asset-detail summary{cursor:pointer;list-style:none}
+.asset-detail summary::-webkit-details-marker{display:none}
+.asset-detail summary span::after{content:'';display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 0 3px 8px}
+.asset-detail[open] summary span::after{transform:rotate(225deg);margin-bottom:0}
+.metrics strong,.metrics span{display:block}
+.actions a,.position-row strong{color:rgb(var(--primary-6))}
+.position-row strong{flex:1 1 12rem;min-width:0}.position-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--color-border-2)}select,input{max-width:100%;border:1px solid var(--color-border-2);background:var(--color-bg-2);padding:6px;border-radius:4px}.stock-workspace>*{min-width:0}
 .category-switch{gap:6px;background:var(--paper);border:var(--line);padding:6px;border-radius:var(--radius);width:fit-content;max-width:100%}
-.category-switch .arco-btn{padding-inline:12px}.stock-content{grid-template-columns:minmax(0,1fr);gap:var(--panel-gap)}
-.cutoff{font-size:13px;color:var(--quiet)}.metrics>*{border:var(--line);border-radius:var(--radius);padding:var(--panel-pad)}
-.metrics strong{color:var(--ink);letter-spacing:-.4px;margin-top:6px}.metrics span{color:var(--quiet);font-size:14px}
+.category-switch .arco-btn{padding-inline:12px}
+.cutoff{font-size:13px;color:var(--quiet)}
+.metrics strong{font-size:23px;color:var(--ink);letter-spacing:-.4px;margin-top:6px}.metrics span{color:var(--quiet);font-size:14px}
 .metrics a:hover{border-color:var(--accent)}.metrics a:hover strong{color:var(--accent)}
 select{width:100%;min-width:0;height:34px;background:var(--color-fill-2);color:var(--ink)}
-@media(max-width:768px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metrics strong{font-size:17px}.metrics>*{padding:12px}.category-switch .arco-btn{font-size:13px;padding-inline:8px}.category-switch{gap:4px}}
+@media(max-width:768px){.page-heading{gap:10px;align-items:center}.metrics{gap:8px}.metrics strong{font-size:17px}.metrics>*{flex-basis:calc(50% - 4px);padding:12px}.category-switch .arco-btn{font-size:13px;padding-inline:8px}.category-switch{gap:4px}}
 </style>

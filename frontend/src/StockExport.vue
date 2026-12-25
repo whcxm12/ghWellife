@@ -3,6 +3,7 @@ import {onBeforeUnmount,computed, reactive, ref, watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {request, downloadWorkbook} from './api'
 import {stockQuery} from './stock-query'
+import {stockLabel} from './stock-types'
 import {basePath} from './main'
 interface Stock {exchange:string;code:string;name:string;cycles:{id:number;ordinal:number}[]}
 interface Filters {stock:string;cycle_id?:number;start:string;end:string;kind:string;cutoff?:string}
@@ -50,14 +51,16 @@ async function download(filters:Filters){if(busy.value)return;busy.value=true;er
 <p v-if="loading" role="status">正在读取筛选结果…</p><template v-if="view"><p>当前结果：{{view.records.length}} 条业务记录<span v-if="management">，{{view.daily_bars.length}} 条行情</span>。区间股票盈亏：¥{{view.profit.profit??'估值不完整'}}</p><p v-if="management">{{view.profit.explanation}}</p><p v-if="!view.records.length&&!view.daily_bars.length">当前没有匹配记录。仍可下载含条件、表头与区间说明的工作簿。</p><details v-if="management"><summary>查看计算说明与价格日期</summary><p>{{view.formula}}</p><p>{{view.notes}}</p><article v-for="r in view.contributions" :key="r.record_id"><p>#{{r.record_id}}：{{r.explanation}}</p><p>期初：{{r.opening_prices_text}}</p><p>期末：{{r.closing_prices_text}}</p></article></details></template>
 <a-button :disabled="!view||loading||stale" :loading="busy" @click="download(current)">导出当前筛选结果</a-button></div>
 <details v-if="management"><summary>指定另一组范围导出</summary><form @submit.prevent="download(custom)" class="filters">
-<label for="export-custom-stock">指定股票<a-select id="export-custom-stock" v-model="custom.stock"><a-option value="">全部股票</a-option><a-option v-for="s in stocks" :key="s.exchange+s.code" :value="s.exchange+s.code">{{s.name||s.code}} · {{s.exchange}} {{s.code}}</a-option></a-select></label>
+<label for="export-custom-stock">指定股票<a-select id="export-custom-stock" v-model="custom.stock"><a-option value="">全部股票</a-option><a-option v-for="s in stocks" :key="s.exchange+s.code" :value="s.exchange+s.code">{{stockLabel(s)}}</a-option></a-select></label>
 <label for="export-custom-cycle">指定交易周期<a-select id="export-custom-cycle" v-model="custom.cycle_id" :disabled="!custom.stock" allow-clear><a-option v-for="c in customStock?.cycles||[]" :key="c.id" :value="c.id">第 {{c.ordinal}} 周期</a-option></a-select></label>
 <label for="export-custom-start">指定开始日期<input id="export-custom-start" type="date" v-model="custom.start"/></label><label for="export-custom-end">指定结束日期<input id="export-custom-end" type="date" v-model="custom.end"/></label>
 <label for="export-custom-kind">指定记录类型<a-select id="export-custom-kind" v-model="custom.kind"><a-option v-for="o in options" :key="o[0]" :value="o[0]">{{o[1]}}</a-option></a-select></label>
+<p v-if="customStock" class="selected-stock">指定股票 · {{stockLabel(customStock)}}</p>
 <a-button html-type="submit" :loading="busy">导出指定范围</a-button></form></details>
 </a-card></template>
 <style scoped>
 .result-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:var(--line);margin-top:16px;padding-top:10px}
-.filters :slotted(label){display:grid;gap:6px;min-width:0}
-.stock-export{margin-top:0;min-width:0}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;align-items:end}.filters label{display:grid;gap:6px;min-width:0}.filters input{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--color-border-2);border-radius:4px;padding:7px;background:var(--color-fill-2);color:var(--color-text-1)}.stock-export p{overflow-wrap:anywhere}.stock-export summary{padding:12px 0;cursor:pointer}.stock-export :deep(.arco-btn){max-width:100%}
+.filters :slotted(label),.filters label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
+.filters :slotted(.selected-stock),.filters .selected-stock{order:1;grid-column:1/-1;min-width:0;margin:0;overflow-wrap:anywhere}
+.stock-export{margin-top:0;min-width:0}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;align-items:end}.filters input{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--color-border-2);border-radius:4px;padding:7px;background:var(--color-fill-2);color:var(--color-text-1)}.stock-export p{overflow-wrap:anywhere}.stock-export details{margin-top:12px}.stock-export summary{padding:10px 0;cursor:pointer}.stock-export :deep(.arco-btn){max-width:100%}
 </style>

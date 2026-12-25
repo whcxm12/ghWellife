@@ -39,8 +39,13 @@ function newEntry(){confirmationId=crypto.randomUUID();message.value='';error.va
  </template>
  <a-checkbox v-model="form.same_time_order_confirmed">已核对券商顺序：排在已有同秒记录之后</a-checkbox>
  <label for="repo-note">备注（可选）<a-input :input-attrs="{id:'repo-note'}" v-model="form.note"/></label>
- <a-button type="primary" html-type="submit" :loading="busy">保存逆回购</a-button><a-button @click="newEntry">开始另一笔记录</a-button>
+ <div class="repo-actions"><a-button type="primary" html-type="submit" :loading="busy">保存逆回购</a-button><a-button @click="newEntry">开始另一笔记录</a-button></div>
  </form></details>
  <p v-if="!repos.length">暂无逆回购记录。</p><article v-for="r in repos" :key="r.id" class="repo-entry"><h3>#{{r.id}} {{r.code}} · {{r.return_id?'已回款':'本金占用中'}}</h3><p>成交 {{r.occurred_at}} · {{r.term_days}} 天 · 本金 ¥{{r.principal}} · 实际扣费 ¥{{r.fee}}</p><p>交易理由：{{r.reason}}</p><p v-if="r.return_id">回款 #{{r.return_id}} · 恢复可用 {{r.available_date}} · 实际回款 ¥{{r.amount}} · 利息 ¥{{r.interest}} · 净收益 ¥{{r.net_income}}</p></article>
 </a-card></template>
-<style scoped>.repo-card{margin-top:16px}.repo-card p,.repo-entry{overflow-wrap:anywhere}.repo-form{display:grid;gap:14px;margin-top:12px}.repo-form label{display:grid;gap:6px}.repo-form select{min-width:0;width:100%;padding:8px;color:var(--color-text-1);background:var(--color-fill-2);border:1px solid var(--color-border-2)}.repo-entry{border-bottom:1px solid var(--color-border-2)}summary{cursor:pointer;padding:12px 0}</style>
+<style scoped>.repo-card{margin-top:16px}.repo-card p,.repo-entry{overflow-wrap:anywhere}.repo-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin:12px 0}
+.repo-form label:not(.arco-checkbox){display:grid;align-content:start;gap:6px;min-width:0}
+.repo-form .arco-checkbox{align-self:center}
+.repo-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+@media(max-width:480px){.repo-actions .arco-btn{width:100%;min-height:40px}}
+.repo-form select{min-width:0;width:100%;padding:8px;color:var(--color-text-1);background:var(--color-fill-2);border:1px solid var(--color-border-2)}.repo-entry{border-bottom:1px solid var(--color-border-2)}summary{cursor:pointer;padding:12px 0}</style>

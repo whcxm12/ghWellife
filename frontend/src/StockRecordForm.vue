@@ -67,10 +67,15 @@ async function save(){if(busy.value||checker.value?.pending)return;busy.value=tr
  <label for="stock-broker">券商成交编号（可选）<a-input :input-attrs="{id:'stock-broker'}" v-model="form.broker_id"/></label></template>
  <template v-if="isDistribution"><label for="stock-record-date">股权登记日（红股必填）<a-input :input-attrs="{id:'stock-record-date'}" v-model="form.record_date" placeholder="2026-01-31"/></label><label for="stock-entitlement-cycle">权益周期 ID（可选）<a-input :input-attrs="{id:'stock-entitlement-cycle'}" v-model="form.cycle_id" inputmode="numeric"/></label><p>股息按到账日计入现金；缺登记日且多个周期可能时，周期待确认。后扣税填写实际扣款正数。</p><label v-if="form.kind==='bonus_shares'" for="stock-allocations">券商分批明细（可选，买入记录号:股数）<a-input :input-attrs="{id:'stock-allocations'}" v-model="form.allocations" placeholder="2:3,3:7"/></label><p v-if="form.kind==='bonus_shares'">无券商分批时按登记日持股比例分整数股，尾差按最大余数分配。</p></template>
  <label for="stock-note">备注（可选）<a-textarea :textarea-attrs="{id:'stock-note'}" v-model="form.note"/></label>
+ <div class="form-actions">
  <a-button type="primary" html-type="submit" :disabled="checker?.pending" :loading="busy">保存入账</a-button>
- <a-button :disabled="busy" @click="emit('cancel')">取消</a-button></form>
+ <a-button :disabled="busy" @click="emit('cancel')">取消</a-button>
+ </div></form>
 </a-card></template>
 <style scoped>
 .decision-entry{grid-column:1/-1;min-width:0}.stock-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}
-.stock-form label{display:grid;gap:5px;min-width:0}
+.stock-form>label:not(.arco-checkbox){display:grid;align-content:start;gap:6px;min-width:0}
+.stock-form>.arco-checkbox{align-self:center}
+.form-actions{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;border-top:var(--line);padding-top:14px}
+@media(max-width:768px){.form-actions .arco-btn{flex:1;min-height:40px}}
 </style>

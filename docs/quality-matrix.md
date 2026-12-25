@@ -20,7 +20,7 @@
 |AC-14|P04.1 P04.3 P06|R1 R3|03 04|防伪校验失败后保留当前表单输入，禁止误报已保存|permissions.summary_csrf permissions.task_csrf permissions.idea_csrf|
 |AC-15|P10 P13|R1|05|拒绝后隐藏历史详情和选中记录，迟到的拒绝不覆盖新响应，跨页拒绝不丢导入草稿|permissions.denied_history permissions.denied_trades permissions.late_denial permissions.import_draft|
 |AC-16|P08 P10|R5|05|两入口补录早于、等于、晚于估值日的成交，保留原截止日或切日提示|recovery.stock|
-|AC-17|P08 P09 P10|R5|05|核对持仓、自选与个股下钻，历史切换、草稿返回与放弃路径|stock_flow.check_positions_and_watchlist stock_navigation.check_cutoff_history stock_navigation.check_bookmark_returns|
+|AC-17|P08 P09 P10 P11 P13|R5 R6|05|核对持仓、自选与个股下钻，历史切换、草稿返回与放弃路径，长证券名、金额及导入文件名在窄屏可读|stock_flow.check_positions_and_watchlist stock_navigation.check_cutoff_history stock_navigation.check_bookmark_returns stock_navigation.stock_layout|
 |AC-18|P02 P10 P11|R5|02 05|从总驾驶舱打开资金明细，定位成交，手机首次和再次定位详情时焦点及标题可见，返回恢复日期、筛选和位置，历史范围与导出相符，筛选可重置|stock_flow.check_cash_history stock_navigation.cash_detail workbench.check_stock_filters|
 |AC-19|P11 P12|R5|05|资金明细和盈亏区间导出与查询一致|stock_flow.check_funds_and_profit|
 |AC-20|P09 P12 P13|R5 R6|05|缺价补行情回到来源范围重算，预览确认和返回受保护|stock_flow.check_valuation_and_missing_quotes stock_flow.check_pending_quote_confirmation stock_navigation.check_quote_preview|

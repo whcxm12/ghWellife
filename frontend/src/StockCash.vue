@@ -19,8 +19,16 @@ const entries=computed(()=>props.records.filter(r=>r.cash_change!==undefined).re
   </a-card>
 </template>
 <style scoped>
-.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.cash-row{display:grid;grid-template-columns:1.3fr 1fr 1fr;align-items:center;gap:8px;border-top:1px solid var(--color-border-2);padding:12px 0}
-small{display:block;color:var(--color-text-3)}strong{color:rgb(var(--primary-6))}span{overflow-wrap:anywhere}
-@media(max-width:640px){.cash-row{grid-template-columns:1fr 1fr}.cash-row>span:first-child{grid-column:1/-1}.cash-row b{display:block}}
+.heading{margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cash-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--color-border-2);padding:12px 0}
+.cash-row>span{flex:1 1 142px;max-width:100%;color:var(--quiet)}
+.cash-row>span:first-child{flex:1.3 1 158px;min-width:0}
+.cash-row>span:not(:first-child){text-align:right;overflow-wrap:break-word}
+.cash-row b{display:block;color:var(--ink);margin-top:4px}
+small{display:block;color:var(--color-text-3);margin-top:4px}strong{color:rgb(var(--primary-6))}
+@media(max-width:860px){
+ .cash-row>span:first-child{flex-basis:100%}
+ .cash-row>span:not(:first-child){display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 8px;flex-basis:150px}
+ .cash-row b{margin:0 0 0 auto;max-width:100%}
+}
 </style>

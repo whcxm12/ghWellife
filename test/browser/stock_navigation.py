@@ -367,7 +367,61 @@ def discipline_review(width):
         expect(page.locator('.review')).not_to_contain_text('模拟可承受范围')
 
 
+@verified
+def stock_layout():
+    """Long security names, amounts and upload names must stay inside the stock workspace."""
+    with signed_in() as (page, base, handler):
+        ledger = handler.stock_module.ledger
+        title = '样例' + 'LongFund2026' * 7
+        ledger.add_funding('deposit', '9876543210.65', '2026-05-01T10:00:00', actor='fixture')
+        ledger.add_buy(exchange='SH', code='600001', name=title, quantity=100, price='10',
+                       fee='0', reason='样例', occurred_at='2026-05-10T10:20:00', actor='fixture')
+        ledger.add_watchlist('SH', '600002', title, actor='fixture')
+        routes = [('positions/SH600001/', '个股详情'), ('positions/?tab=watch', title),
+                  ('trades/?record=3', '更正这笔记录'), ('', '总资产'),
+                  ('funds/?tab=cash', '变动后余额'), ('data/?view=quotes', '导入不复权日K')]
+        for route, label in routes:
+            page.set_viewport_size(dict(width=1440, height=900))
+            page.goto(base + 'app/stock/' + route)
+            expect(page.locator('.stock-content')).to_be_visible()
+            expect(page.locator('.stock-workspace')).to_contain_text(label)
+            if route.startswith('data/'):
+                page.get_by_text(label, exact=True).click()
+                row = ['SH', '600001', title, '2026-05-12', '9', '9', '9', '9', '100']
+                page.locator('#daily-file').set_input_files({
+                    'name': title + '.xlsx', 'mimeType': 'application/octet-stream',
+                    'buffer': workbook({'日K': [ledger.daily_bar_headers(), row]})})
+                expect(page.locator('.quote-import')).to_contain_text(title + '.xlsx')
+            for width in (1440, 1024, 901, 769, 768, 390, 320):
+                page.set_viewport_size(dict(width=width, height=900))
+                assert page.evaluate('document.documentElement.scrollWidth') <= width, (route, width)
+                if not route or route.startswith('funds/'):
+                    amounts = page.locator('.metrics strong' if not route else '.cash-row b')
+                    expect(amounts.first).to_be_visible()
+                    assert amounts.evaluate_all("""els => els.every(el => {
+                        const range = document.createRange()
+                        range.selectNodeContents(el)
+                        return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth
+                    })"""), (route, width)
+        for route in ('trades/', 'funds/?tab=equity', 'data/?view=export'):
+            page.goto(base + 'app/stock/' + route)
+            if route.startswith('data/'):
+                page.get_by_text('指定另一组范围导出', exact=True).click()
+                page.locator('#export-custom-stock').click()
+                page.locator('.arco-select-option:visible').filter(has_text='SH600001').first.click()
+            else:
+                page.locator('.stock-export select').first.select_option('SH600001')
+            selected = page.locator('.selected-stock')
+            expect(selected).to_contain_text('SH600001 · ' + title)
+            for width in (769, 320):
+                page.set_viewport_size(dict(width=width, height=900))
+                expect(selected).to_be_visible()
+                assert selected.evaluate('el => el.scrollWidth <= el.clientWidth')
+                assert page.evaluate('document.documentElement.scrollWidth') <= width, (route, width)
+
+
 if __name__ == '__main__':
+    stock_layout()
     for size in (1440, 768, 390, 320):
         personal_review(size)
         discipline_review(size)

@@ -7,4 +7,9 @@ export interface RecordItem {cash_change?:string;cash_balance?:string;unrealized
 export interface Audit {recorded_at:string;actor:string;platform:string;operation:string;object_id:number|string;object_type:string;after?:{kind?:string;occurred_at?:string;date?:string;name?:string;exchange?:string;code?:string;amount?:string;quantity?:number;import_source?:{receipt_id?:string;sheet:string;row:number}}|null}
 export interface State {known_market_value:string;repos:Repo[];repo_occupied:string;repo_net_income:string;cash:string;holdings:Holding[];stocks:Holding[];records:RecordItem[];audit:Audit[];valuation_complete:boolean;market_value:string|null;total_assets:string|null;valuation_date:string;unvalued_holdings:Holding[];watchlist:Holding[]}
 
+export function stockLabel(stock: Pick<Holding, 'exchange'|'code'|'name'>) {
+  const symbol = stock.exchange + stock.code
+  return stock.name ? symbol + ' · ' + stock.name : symbol
+}
+
 export const kinds:Record<string,string>={deposit:'转入',withdrawal:'转出',buy:'买入',sell:'卖出',dividend:'股息入账',dividend_tax:'实际后扣税',bonus_shares:'红股入账',repo:'逆回购成交',repo_return:'到期回款'}

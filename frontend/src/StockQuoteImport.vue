@@ -46,5 +46,7 @@ async function confirm(){
  <template v-if="draft.token"><h3>导入预览（尚未入账）</h3><p>{{draft.filename}}</p><a-button :disabled="draft.busy" @click="clear">清除行情预览</a-button><p>勾选本次确认的有效记录；任一选中行失败时整批保留。</p><label v-for="r in draft.rows" :key="r.row" class="preview"><input type="checkbox" v-model="draft.selected" :value="r.row" :disabled="!!r.error||draft.busy"/>第{{r.row}}行：{{r.values.join(' · ')}}<strong v-if="r.error"> · {{r.error}}</strong></label><a-button type="primary" :loading="draft.busy" :disabled="!draft.selected.length" @click="confirm">确认所选 {{draft.selected.length}} 行</a-button></template></details>
 </a-card></template>
 <style scoped>
-.quote-import{min-width:0}.quote-import label{display:block;margin:10px 0;overflow-wrap:anywhere}input[type=file]{max-width:100%;display:block}summary{cursor:pointer;padding:8px 0}
+.quote-import{min-width:0}.quote-import label{display:block;margin:10px 0;overflow-wrap:anywhere}input[type=file]{display:block;max-width:100%;margin-top:8px}
+.preview input{margin:0 6px 0 0;vertical-align:middle}
+summary{cursor:pointer;padding:8px 0}
 </style>

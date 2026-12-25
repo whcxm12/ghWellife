@@ -47,8 +47,15 @@ const groups=computed(()=>[
 .position-row{display:grid;grid-template-columns:1.3fr .75fr 1.2fr 1fr;gap:10px;align-items:center;border-top:1px solid var(--color-border-2);padding:12px 0}
 .position-row small{display:block;color:var(--color-text-3)}.position-row strong:first-child{color:rgb(var(--primary-6))}
 section h2{margin:18px 0 6px}span,strong{overflow-wrap:anywhere}
-@media(max-width:640px){.position-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px), (min-width:769px) and (max-width:900px){
+ .position-row{grid-template-columns:minmax(0,1fr) auto;align-items:start}
+ .position-row>span:first-child{grid-column:1/-1}
+ .position-row>span:nth-child(2){grid-row:3}
+ .position-row>span:nth-child(3){grid-column:1/-1}
+ .position-row>strong{text-align:right}
+}
 .holdings-table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:right}
+th:last-child{width:25%}
 th,td{padding:14px 8px;border-bottom:var(--line);overflow-wrap:anywhere}
 th{background:var(--canvas);font-weight:500;color:var(--quiet)}th:first-child,td:first-child{text-align:left}
 td small{display:block;color:var(--quiet);margin-top:4px}td a{color:var(--accent)}

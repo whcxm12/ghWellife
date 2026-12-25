@@ -73,6 +73,7 @@ VARIANTS = {
     'stock_navigation.discipline_review': ['1440', '768', '390', '320'],
     'stock_navigation.personal_review': ['1440', '768', '390', '320'],
     'stock_navigation.cash_detail': ['390', '320'],
+    'stock_navigation.stock_layout': ['once'],
     'mobile.toggle_completion': ['390', '320'],
 }
 

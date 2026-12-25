@@ -13,7 +13,9 @@ async function watch(){error.value='';busy.value=true;try{await request(basePath
  <details><summary>主动加入自选</summary><form @submit.prevent="watch" class="watch-form"><label>交易所<select v-model="exchange" aria-label="自选交易所"><option>SH</option><option>SZ</option><option>BJ</option></select></label><label>股票代码<a-input v-model="code" aria-label="自选股票代码" :max-length="6"/></label><label>股票名称（可选）<a-input v-model="name" aria-label="自选股票名称"/></label><a-button html-type="submit" :loading="busy">加入自选</a-button></form></details>
 </a-card></template>
 <style scoped>
-.market{margin-top:16px;min-width:0}.market p{overflow-wrap:anywhere}
+.market{min-width:0}.market p{overflow-wrap:anywhere}
 .market details{margin:12px 0}.market summary{cursor:pointer;padding:8px 0}
-.market label{display:grid;gap:6px;margin:10px 0;min-width:0}.watch-form{display:grid;gap:8px}
+.market label{display:grid;gap:6px;margin:10px 0;min-width:0}.watch-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px;align-items:end;margin-top:8px}
+.watch-form label{margin:0}
+.watch-form select{width:100%;min-width:0;height:34px;border:var(--line);border-radius:6px;background:var(--color-fill-2);padding:0 8px;color:var(--ink)}
 </style>
