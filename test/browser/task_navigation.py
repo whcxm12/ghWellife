@@ -109,6 +109,66 @@ def check_bookmarks(browser, base, secret):
             page.close()
 
 
+@verified
+def check_task_layout(page, base, secret, tm):
+    title = '季度整理' + 'ActionItem123' * 8
+    project = tm.create_project(title)
+    rule = tm.create_maintenance_rule(title, 2, 1)
+    idea = tm.create_idea(title)
+    login(page, base + 'app/daily-plan/', secret)
+    expect(page.locator('.today-panel .task-title').first).to_be_visible()
+    routes = [('daily-plan', '候选任务'), ('tasks', '全部任务'), ('ideas', '保存想法'),
+              ('projects', '新建项目'), ('maintenance-rules', '新增维护规则'),
+              ('goals', '周期目标'), ('summaries', '补写草稿'), ('tasks/recycle', '回收类型'),
+              ('tasks/settings', '今日计划设置'), ('tasks/3', '详情与编辑'),
+              ('projects/' + str(project['id']), title),
+              ('maintenance-rules/' + str(rule['id']), title),
+              ('ideas/' + str(idea['id']) + '/new-project', title), ('goals/1', '保存进度')]
+    for path, marker in routes:
+        page.goto(base + 'app/' + path + '/')
+        expect(page.locator('#content')).to_contain_text(marker)
+        for width in (1440, 900, 769, 768, 390, 320):
+            page.set_viewport_size(dict(width=width, height=900))
+            assert page.evaluate('document.documentElement.scrollWidth') <= width, (path, width)
+            if path == 'daily-plan':
+                row = page.locator('.today-panel .task-copy').first
+                name = row.locator('.task-title').bounding_box()
+                assert row.locator('small').bounding_box()['y'] >= name['y'] + name['height']
+            if path == 'goals/1':
+                save = button(page, '保存进度').bounding_box()
+                parent = page.get_by_label('调整上级').bounding_box()
+                assert parent['y'] >= save['y'] + save['height'] + 12
+    page.set_viewport_size(dict(width=1440, height=900))
+    page.goto(base + 'app/tasks/')
+    button(page, '新建任务').click()
+    expect(page.locator('#edit-title')).to_be_visible()
+    page.set_viewport_size(dict(width=320, height=800))
+    assert page.evaluate('document.documentElement.scrollWidth') <= 320
+    expect(page.locator('#edit-title')).to_be_in_viewport()
+    save_task = button(page, '保存任务')
+    save_task.scroll_into_view_if_needed()
+    expect(save_task).to_be_in_viewport()
+
+
+@verified
+def check_confirmation_layout(page, base, secret, tm):
+    title = '例行维护' + 'ReportID2026' * 9
+    tm.create_completion_maintenance_rule(title, NOW.date().isoformat(), 7, 0)
+    tm.generate_maintenance_tasks(NOW)
+    tm.generate_daily_plan(NOW)
+    login(page, base + 'app/daily-plan/', secret)
+    button(page, '完成：' + title).click()
+    dialog = page.locator('.arco-modal-body:visible')
+    expect(dialog).to_contain_text(title)
+    for width in (1440, 769, 320):
+        page.set_viewport_size(dict(width=width, height=800))
+        assert dialog.evaluate('el => el.scrollWidth <= el.clientWidth'), width
+        expect(button(page, '确认完成')).to_be_in_viewport()
+        expect(button(page, '取消完成')).to_be_in_viewport()
+    button(page, '取消完成').click()
+    expect(dialog).to_have_count(0)
+
+
 def main():
     with local_app() as (server, browser, base, secret):
         seed_tasks(server.RequestHandlerClass.task_management)
@@ -123,6 +183,13 @@ def main():
             finally:
                 page.close()
         check_bookmarks(browser, base, secret)
+        page = browser.new_page()
+        try:
+            check_task_layout(page, base, secret, server.RequestHandlerClass.task_management)
+        finally:
+            page.close()
+    with local_app() as (server, browser, base, secret):
+        check_confirmation_layout(browser.new_page(), base, secret, server.RequestHandlerClass.task_management)
 
 
 if __name__ == "__main__":

@@ -127,7 +127,7 @@ onMounted(loadWorkspace)
  <a-alert v-if="error" type="error" role="alert">{{error}} <a-button v-if="!data" :disabled="loading" size="small" @click="loadWorkspace">重试</a-button></a-alert><a-alert v-if="notice" type="success" role="status">{{notice}}</a-alert>
  <p v-if="loading" role="status">正在读取目标…</p>
  <div v-else-if="data" class="goal-grid">
- <section v-if="selected" class="panel"><h2>{{selected.title}}</h2><p>{{kinds[selected.period_type]}}目标 · {{selected.period}}</p><p>完成标准：{{selected.completion_criterion}}</p><p>{{selected.kind==='quantitative'?'量化目标 · 目标值 '+selected.target_value:'定性目标'}} · {{selected.progress}}</p><p>上级目标　<router-link v-if="selected.parent_goal_id" :to="'/goals/'+selected.parent_goal_id+'/'">{{data.goals.find(g=>g.id===selected?.parent_goal_id)?.title||'历史目标 #'+selected.parent_goal_id}}</router-link><span v-else>独立目标</span></p>
+ <section v-if="selected" class="panel goal-detail"><h2>{{selected.title}}</h2><p>{{kinds[selected.period_type]}}目标 · {{selected.period}}</p><p>完成标准：{{selected.completion_criterion}}</p><p>{{selected.kind==='quantitative'?'量化目标 · 目标值 '+selected.target_value:'定性目标'}} · {{selected.progress}}</p><p>上级目标　<router-link v-if="selected.parent_goal_id" :to="'/goals/'+selected.parent_goal_id+'/'">{{data.goals.find(g=>g.id===selected?.parent_goal_id)?.title||'历史目标 #'+selected.parent_goal_id}}</router-link><span v-else>独立目标</span></p>
  <template v-if="selected.indicator">
   <p>{{directions[selected.indicator.direction]}} {{selected.target_value}} {{selected.indicator.unit}}</p>
   <p v-if="selected.indicator.baseline">起点 {{selected.indicator.baseline}} · {{selected.indicator.registered?'从 '+selected.indicator.registered+' 登记日起算':selected.indicator.from_goal?'沿用上期目标 #'+selected.indicator.from_goal:'手动补录'}}</p>
@@ -193,6 +193,12 @@ onMounted(loadWorkspace)
  <a-modal v-model:visible="confirmOpen" title="确认目标与全部任务变更" :footer="false"><p>确认后应用下列全部变更。取消此对话框不会更改正式内容。</p><p v-if="error" role="alert">{{error}}</p><ul><li v-for="(effect,n) in data?.draft?.effects" :key="n">{{effect}}</li></ul><a-space wrap><a-button type="primary" :loading="busy" @click="confirm">{{verifying?'核实应用结果':'确认并应用全部变更'}}</a-button><a-button :disabled="busy" @click="confirmOpen=false">返回检查</a-button></a-space></a-modal></template>
 </template>
 <style scoped>
+.goal-detail{grid-column:1/-1}
+.goal-detail>form{max-width:640px}
+.panel>form+form{margin-top:20px}
+.panel>p+form{margin-top:12px}
+.panel form>label>select{margin-top:6px}
+.task-edit>label>input:not([type=checkbox]),.task-edit>label>select{display:block;width:100%;margin-top:6px;padding:8px;border:1px solid var(--color-border-3);border-radius:6px}
 fieldset{border:0;min-width:0;padding:0;margin:0}select,input{max-width:100%;min-width:0;min-height:40px}select{display:block;width:100%}
 .goal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.panel{min-width:0;background:white;border:1px solid var(--color-border-2);border-radius:6px;padding:20px;overflow-wrap:anywhere}.panel form{display:grid;gap:10px}.goal-list{padding:0;list-style:none}.goal-list li{display:grid;gap:5px;padding:12px 0;border-bottom:1px solid var(--color-border-2)}.goal-list span{color:var(--color-text-3)}h3{margin-top:20px}@media(max-width:760px){.goal-grid{grid-template-columns:minmax(0,1fr)}.panel{padding:14px}}
 .goal-grid{align-items:start}.goal-list a{font-weight:600;color:var(--accent)}

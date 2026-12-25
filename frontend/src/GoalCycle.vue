@@ -84,6 +84,7 @@ function submit(){
 <style scoped>
 .cycle{overflow-wrap:anywhere;min-width:0}fieldset{min-width:0;border:1px solid #ddd;border-radius:8px;margin:8px 0}
 label{display:block;margin:8px 0;min-height:40px}
+label>input:not([type=checkbox]),label>select,label>textarea{display:block;width:100%;max-width:640px;margin-top:6px}
 input,select,textarea{min-height:40px;max-width:100%;vertical-align:middle}
 .arco-btn{margin:4px 6px 4px 0;min-height:40px}
 </style>

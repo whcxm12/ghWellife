@@ -79,7 +79,7 @@ function change(item:IdeaRecord,operation:string){
  </section>
 </template>
 <style scoped>
-.ideas{overflow-wrap:anywhere;min-width:0}.filters{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));align-items:end}
+.ideas{overflow-wrap:anywhere;min-width:0}.filters{margin-bottom:16px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));align-items:end}
 article{padding:16px 0;border-top:1px solid var(--color-border-2)}label{display:grid;gap:6px;min-width:0}
 input,textarea,select{font:inherit;padding:8px;min-height:40px;min-width:0;max-width:100%;border-radius:6px;border:1px solid #dedbe8}
 button,a{min-height:40px}a{display:inline-flex;align-items:center}

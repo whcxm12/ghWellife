@@ -185,6 +185,8 @@ async function settings(){
  <a-alert v-if="error" type="error" role="alert">{{error}}</a-alert><p class="muted">获准模型按既有顺序回退；失败保留待补状态，人工保存内容优先。</p><form class="task-edit" @submit.prevent="settings"><label for="summary-time">每日生成时间（北京时间）</label><a-input :disabled="readOnly" v-model="generation" :input-attrs="{id:'summary-time',type:'time',required:true}"/><a-button html-type="submit" :disabled="readOnly" :loading="busy">保存生成时间</a-button></form></a-modal><GoalAuditTrail :events="data.audit_events" :busy="readOnly" @undo="undo"/></div>
 </template>
 <style scoped>
+.summary-panel>h2:first-child{margin-top:0}
+.summary-panel>p+form{margin-top:12px}
 .review-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}.summary-panel{min-width:0;background:white;border:1px solid var(--color-border-2);border-radius:6px;padding:20px;overflow-wrap:anywhere}.summary-panel form{display:grid;gap:10px}.summary-panel h2{margin-top:20px}.over{color:rgb(var(--danger-6))}.draft-content{white-space:pre-wrap}.summary-draft{border-top:1px solid var(--color-border-2);margin-top:20px;padding-top:10px}@media(max-width:760px){.review-grid{grid-template-columns:minmax(0,1fr)}.summary-panel{padding:14px}}
 .review-grid{align-items:start}.review-grid .summary-panel{border:var(--line);border-radius:var(--radius);padding:var(--panel-pad)}
 </style>

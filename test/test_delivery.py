@@ -13,6 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Delivery(unittest.TestCase):
+    def test_runtime_excludes_retired_server_pages(self):
+        static = ROOT / 'mywellife/static'
+        self.assertFalse(list(static.glob('*.html')))
+        self.assertFalse((static / 'app.css').exists())
+        self.assertFalse(list(static.glob('vendor/bootstrap-*')))
+        self.assertTrue((static / 'frontend/index.html').is_file())
+
     def test_preflight_rejects_dependency_and_line_drift(self):
         from scripts.preflight import inputs
         with tempfile.TemporaryDirectory() as tmp:

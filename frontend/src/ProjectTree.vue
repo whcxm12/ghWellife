@@ -130,8 +130,10 @@ function saveLink(remove=false){
  <section class="surface tree">
   <div class="panel-heading">
    <h2>{{project?.title||'项目树'}}</h2>
-   <a-button v-if="project" :disabled="editing" @click="edit(false,true)">新建子项目</a-button>
-   <a-button ref="trigger" type="primary" :disabled="editing" @click="edit()">{{project?'编辑项目':'新建项目'}}</a-button>
+   <div class="project-actions">
+    <a-button v-if="project" :disabled="editing" @click="edit(false,true)">新建子项目</a-button>
+    <a-button ref="trigger" type="primary" :disabled="editing" @click="edit()">{{project?'编辑项目':'新建项目'}}</a-button>
+   </div>
   </div>
   <form v-if="editing" class="task-edit" @submit.prevent="submit" @input="preview=false;message=''" @keydown.esc.prevent="close">
    <label>项目名称<input ref="titleInput" v-model="form.title" maxlength="500" aria-required="true"/></label>
@@ -226,6 +228,8 @@ function saveLink(remove=false){
  </section>
 </template>
 <style scoped>
+.tree .panel-heading,.project-actions{display:flex;flex-wrap:wrap;gap:8px}
+.tree .panel-heading h2{white-space:normal;min-width:0;flex:1 1 10rem;line-height:1.5}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px;margin:14px 0}
 .tree a:focus{outline:2px solid #5734ba;outline-offset:2px}
 .tree button{min-height:40px}

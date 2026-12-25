@@ -29,7 +29,7 @@ watch(pages,n=>{page.value=Math.min(page.value,n)})
  <div v-if="pages>1" class="drawer-actions"><a-button :disabled="page<=1" @click="page--">上一页</a-button>{{page}} / {{pages}}<a-button :disabled="page>=pages" @click="page++">下一页</a-button></div>
 </template>
 <style scoped>
-.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;align-items:end}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;align-items:end;margin-top:16px}
 label{display:grid;gap:4px;min-width:0}input,select{min-width:0;max-width:100%;min-height:40px;font:inherit}
 article{overflow-wrap:anywhere;border-top:1px solid #dedbe8;margin-top:14px}
 article button{height:auto;min-height:40px;max-width:100%;white-space:normal;overflow-wrap:anywhere}

@@ -41,6 +41,15 @@ class FrontendHTTPTests(unittest.TestCase):
         self.assertEqual(self.request('api/logout', {'csrf_token':session['csrf_token']})[0], 200)
         self.assertFalse(json.loads(self.request('api/session')[2])['authenticated'])
 
+    def test_retired_forms_only_offer_navigation_to_the_current_app(self):
+        status, _, body = self.request('tasks/3/status/', {'status': 'done'})
+        self.assertEqual(status, 410)
+        self.assertIn(b'href="/nested/life/app/tasks/3/"', body)
+        self.assertNotIn(b'<form', body)
+        self.assertEqual(self.request('static/frontend-result.css')[0], 200)
+        self.assertEqual(self.request('static/app.css')[0], 404)
+        self.assertEqual(self.request('static/tasks.html')[0], 404)
+
     def test_built_entry_refresh_assets_and_traversal(self):
         import re
         status, headers, body = self.request('app/daily-plan/')

@@ -49,6 +49,8 @@ const group=(k:string)=>props.rows.filter(t=>t.priority.quadrant===k)
 section{background:#f7f6fc;padding:12px;border-top:4px solid #7049cd;border-radius:10px;overflow-wrap:anywhere}
 section:first-child{border-color:#c04848}section:nth-child(3){border-color:#c57c1f}section:last-child{border-color:#78849e}
 article{background:var(--paper);padding:12px;margin:10px 0;border-radius:8px;cursor:grab}
-summary,label{display:block;cursor:pointer;margin:10px 0}select,.arco-btn{min-height:40px;max-width:100%;margin:3px}
+summary,label{display:block;cursor:pointer;margin:10px 0}
+select{display:block;width:100%;min-height:40px;margin-top:6px;padding:6px;border:var(--line);border-radius:6px}
+.arco-btn{min-height:40px;max-width:100%;margin:3px 6px 3px 0}
 @media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
 </style>

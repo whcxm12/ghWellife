@@ -58,6 +58,7 @@ function apply(operation:string){
  </section>
 </template>
 <style scoped>
-section{overflow-wrap:anywhere}label{display:block;margin:12px 0}select,input{min-height:40px;max-width:100%;vertical-align:middle}
+section{overflow-wrap:anywhere}label{display:block;margin:12px 0}
+select,input:not([type=checkbox]){display:block;width:100%;max-width:360px;margin-top:6px;min-height:40px}
 .arco-btn{margin:4px 6px 8px 0;min-height:40px}summary{cursor:pointer}
 </style>

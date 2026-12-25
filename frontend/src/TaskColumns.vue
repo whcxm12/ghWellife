@@ -49,7 +49,7 @@ const records=computed(()=>props.rows.map(t=>({t,values:cells(t),tags:props.data
  <div v-if="rows.length" class="scroll" tabindex="0" aria-label="任务明细">
   <table><thead><tr><th>完成</th><th>名称</th><th v-for="k in visible" :key="k">{{labels[k]}}</th><th>操作</th></tr></thead>
    <tbody><tr v-for="{t,values,tags} in records" :key="t.id" :data-task-id="t.id" class="workspace-item">
-    <td><input type="checkbox" :disabled="t.status==='cancelled'||(t.status==='done'&&t.maintenance?.frequency==='completion_based')" :checked="t.status==='done'" :aria-label="'完成：'+t.title" @click.prevent="$emit('toggle',t)"></td>
+    <td><label class="completion"><input type="checkbox" :disabled="t.status==='cancelled'||(t.status==='done'&&t.maintenance?.frequency==='completion_based')" :checked="t.status==='done'" :aria-label="'完成：'+t.title" @click.prevent="$emit('toggle',t)"><span>完成</span></label></td>
     <td><label class="pick"><input type="checkbox" :aria-label="'批选：'+t.title" v-model="picked" :value="t.id">批选</label><button class="task-name" @click="$emit('open',t)">{{t.title}}</button>
      <small v-if="t.schedule_conflict" class="danger-text">排期冲突</small></td>
     <td v-for="k in visible" :key="k" :class="[k,{ 'danger-text':t.overdue&&k==='due'}]" :data-label="labels[k]">
@@ -66,6 +66,7 @@ const records=computed(()=>props.rows.map(t=>({t,values:cells(t),tags:props.data
 </template>
 <style scoped>
 .pick{display:flex;align-items:center;gap:6px;min-height:36px;font-size:13px;color:#60677d}
+.completion span{display:none}
 summary{cursor:pointer;line-height:42px;color:var(--accent)}.fields,.fields span,.fields label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .fields{gap:10px 18px;padding:12px}.fields button{min-width:32px;min-height:34px;cursor:pointer}
 .scroll{overflow:auto;max-width:100%}table{border-spacing:0;width:100%;font-size:14px;text-align:left}
@@ -77,10 +78,13 @@ td:last-child,th:last-child{position:sticky;right:0;box-shadow:-3px 0 6px #20305
 .task-name{font:inherit;color:#5734ba;font-weight:600;cursor:pointer;background:none;border:0;text-align:left;max-width:100%;overflow-wrap:anywhere}
 .tag{display:inline-block;padding:3px 6px;border-left:4px solid;background:#f4f5f9;margin:2px;max-width:100%}
 @media(max-width:768px){
+ .completion{display:grid;justify-items:center;align-content:start;gap:3px;color:var(--quiet);font-size:12px;padding-top:8px}
+ .completion span{display:block}
+ .completion input,.pick input{margin:0}
  table,tbody{display:block}thead{display:none}tr.workspace-item{display:grid;grid-template-columns:36px minmax(0,1fr);padding:10px 0}
  tr.workspace-item td{position:static;min-width:0;max-width:none;grid-column:2;border:0;padding:4px;box-shadow:none;width:auto}
  tr.workspace-item td:first-child{grid-column:1;grid-row:1}td:nth-child(2){grid-row:1}td.tags{grid-row:2}
- td[data-label]:not(.tags)::before{content:attr(data-label)' · ';color:#60677d}
+ td[data-label]::before{content:attr(data-label)' · ';color:#60677d}
  button,.fields label{min-height:40px}input{width:20px;height:20px}
 }
 </style>

@@ -109,5 +109,6 @@ async function preview(){
 .template{min-width:0;overflow-wrap:anywhere}.template summary{cursor:pointer;padding:12px 0;color:#5734ba}
 .template label{display:grid;gap:6px;margin:8px 0;min-width:0}.template textarea{width:100%;max-width:100%;min-width:0}
 form{overflow-wrap:anywhere}
+.workspace-form label>input:not([type=checkbox]),.workspace-form label>select{margin-top:6px}
 .workspace-form{display:grid;gap:8px;min-width:0}.workspace-form input:not([type=checkbox]),select{width:100%;min-height:38px;max-width:100%;min-width:0}fieldset{border:0;padding:0;margin:0;min-width:0}.week{display:flex;flex-wrap:wrap;gap:6px}.week label{display:flex;align-items:center;min-height:40px;gap:4px}.week input{width:18px;min-height:18px}
 </style>

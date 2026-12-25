@@ -1,4 +1,3 @@
-from html import escape
 import json
 from pathlib import Path
 import threading
@@ -44,62 +43,6 @@ class AcceptanceModule:
     def handle_frontend_action(self, path, action, model_id, invoke_model, recorded_at):
         if path != 'acceptance/' or action != 'ai-check': raise ValueError()
         self.run_ai_check(invoke_model, model_id, recorded_at)
-
-    def get_page(self, path, base_path, ai_model_options, csrf_token):
-        if path != f"{base_path}acceptance/":
-            return None
-        return {
-            "title": "最小验收模块",
-            "template": "static/acceptance.html",
-            "navigation": "acceptance",
-            "replacements": {
-                "acceptance_ai_status": (
-                    f"实际模型调用：已保存 {len(self.data['checks'])} 条成功记录"
-                    if self.data["checks"]
-                    else "实际模型调用：待验证"
-                ),
-                "acceptance_ai_content": self.render_ai_content(
-                    base_path, ai_model_options, csrf_token
-                )
-            },
-        }
-
-    def handle_post(self, path, base_path, form, invoke_model, recorded_at):
-        if path != f"{base_path}acceptance/ai/":
-            return None
-        self.run_ai_check(invoke_model, form.get("model_id", ""), recorded_at)
-        return "acceptance/"
-
-    def render_ai_content(self, base_path, ai_model_options, csrf_token):
-        records = self.list_successful_checks()
-        if records:
-            record_items = "".join(
-                "<li>"
-                "<strong>调用成功</strong>"
-                f'<span class="w-100 text-break">模型：{escape(record["model_name"])}</span>'
-                f'<span class="w-100 text-break">响应：{escape(record["response"])}</span>'
-                f'<span class="w-100 text-break">数据范围：{escape("；".join(f"{key}={value}" for key, value in record["data_scope"].items()))}</span>'
-                f'<time datetime="{escape(record["recorded_at"], quote=True)}">{escape(record["recorded_at"])}</time>'
-                "</li>"
-                for record in reversed(records)
-            )
-            record_content = f'<ul class="task-list">{record_items}</ul>'
-        else:
-            record_content = "<p>尚未保存模型调用成功记录。</p>"
-        return (
-            '<section class="card secondary-panel p-3 mb-3" aria-labelledby="acceptance-ai-title">'
-            '<h2 id="acceptance-ai-title">实际模型调用</h2>'
-            "<p>仅发送验收用途和检查标识，不发送任务、目标、备注或附件。</p>"
-            f'<form action="{base_path}acceptance/ai/" method="post" aria-labelledby="acceptance-ai-title">'
-            f'<input type="hidden" name="csrf_token" value="{csrf_token}">'
-            '<div class="field"><label for="acceptance-model">本次使用的模型</label>'
-            '<select class="form-select" id="acceptance-model" name="model_id" required>'
-            f"{ai_model_options}</select></div>"
-            '<button class="btn btn-primary" type="submit">调用模型并保存验收记录</button></form></section>'
-            '<section class="card secondary-panel p-3 mb-3" aria-labelledby="acceptance-records-title">'
-            '<h2 id="acceptance-records-title">成功记录</h2>'
-            f"{record_content}</section>"
-        )
 
     def get_navigation_items(self):
         return ({"key": "acceptance", "label": "最小验收模块", "path": "acceptance/"},)
