@@ -46,6 +46,7 @@ body{
 .summary-card .summary-icon,.summary-card .metric-ring{position:absolute;left:auto;top:50%;right:16px;transform:translateY(-50%)}
 .summary-card .summary-icon{width:46px;height:46px;font-size:24px;border-radius:50%}
 .summary-card .metric-ring{height:48px}
+.metric-ring .arco-progress-circle-text{font-size:12px;font-weight:600;color:var(--quiet);white-space:nowrap}
 .summary-card .goal-icon{background:#ddf7ef;color:#099978}
 .summary-card .summary-icon.calendar-icon{background:#ecf1ff;color:#4576eb}
 .summary-card .summary-icon.rock-icon,.task-row .rock-tag{background:#fff3db;color:#a55b05}

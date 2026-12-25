@@ -49,8 +49,22 @@ def cross_project(page, base, width):
 @verified
 def tags(page, base, width):
     page.goto(base+'app/tasks/settings/')
+    areas=page.get_by_role('navigation',name='设置分区')
+    expect(page.get_by_label('计划件数')).to_be_visible()
+    name=page.get_by_label('标签名称')
+    expect(name).not_to_be_visible()
+    nav=areas.bounding_box()
+    title=page.get_by_role('heading',name='今日计划设置').bounding_box()
+    assert title['y'] >= nav['y']+nav['height']+12
+    button(areas,'标签管理').click()
+    name.fill('草稿')
+    button(areas,'列表偏好').click()
+    expect(name).not_to_be_visible()
+    button(areas,'标签管理').click()
+    expect(name).to_have_value('草稿')
+    fits(page,width)
     for label in ['学习','复盘']:
-        page.get_by_label('标签名称').fill(label)
+        name.fill(label)
         button(page,'新增标签').click()
         expect(button(page,label)).to_be_visible()
     page.goto(base+'app/tasks/')
@@ -81,6 +95,7 @@ def tags(page, base, width):
         assert row.locator('.tag').first.bounding_box()['y']>row.locator('.task-name').bounding_box()['y']
     fits(page,width)
     page.goto(base+'app/tasks/settings/')
+    button(areas,'标签管理').click()
     button(page,'学习').click()
     page.get_by_label('合并到').select_option('2')
     token=page.request.get(base+'api/session').json()['csrf_token']
@@ -90,6 +105,7 @@ def tags(page, base, width):
     button(page,'合并标签').click()
     expect(page.locator('#content')).to_contain_text('合并目标已变化')
     page.reload()
+    button(areas,'标签管理').click()
     button(page,'学习').click()
     page.get_by_label('合并到').select_option('2')
     page.once('dialog',lambda d:d.accept())

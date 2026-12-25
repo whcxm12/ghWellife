@@ -11,7 +11,6 @@ import IdeasList from './IdeasList.vue'
 import ProjectTree from './ProjectTree.vue'
 import {requestId} from './use-receipt'
 import PreferencePanel from './PreferencePanel.vue'
-import TagSettings from './TagSettings.vue'
 import EffortLog from './EffortLog.vue'
 import TaskActions from './TaskActions.vue'
 import TaskList from './TaskList.vue'
@@ -214,7 +213,6 @@ onMounted(refresh)
  <a-alert v-if="checking" type="warning" role="alert">保存结果待核实，输入已保留。<a-button :loading="busy" @click="verify">核实保存结果</a-button></a-alert>
  <fieldset :disabled="busy||loading||!!loadError||!!checking" class="workspace-fields">
  <PreferencePanel v-if="section==='settings'" :data="data" :busy="busy" @save="act"/>
- <TagSettings v-if="section==='settings'" :tags="data.tags" @save="act"/>
  <details v-if="section==='tasks'&&data.day_targets.length" class="surface">
   <summary>日目标与大石头 · 已选 {{data.rocks.length}} / {{data.rock_limit}}</summary>
   <p v-if="data.over_limit">今日计划已超量，保留原有任务。</p>

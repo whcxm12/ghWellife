@@ -164,7 +164,9 @@ function choose(value:'all'|'done'|'rocks'|'yesterday'){filter.value=value
  <div class="summary-grid" :class="overview?'home-metrics':'daily-metrics'">
   <component :is="overview?'router-link':'button'" :to="overview?'/daily-plan/':undefined" class="summary-card"
     :class="{'selected':!overview&&filter==='done'}" :aria-pressed="overview?undefined:filter==='done'" @click="!overview&&choose('done')">
-    <a-progress type="circle" :width="48" :percent="data.summary.progress" class="metric-ring"/>
+    <a-progress type="circle" :width="48" :percent="data.summary.progress" class="metric-ring">
+     <template #text>{{data.summary.progress_percent}}%</template>
+    </a-progress>
     <span>{{overview?'今日任务':'今日完成'}}</span>
     <strong>{{data.plan?data.summary.completed_count:'—'}} <small v-if="data.plan">/ {{data.summary.task_count}}</small></strong>
     <span class="muted">{{data.plan?'还有 '+(data.summary.task_count-data.summary.completed_count)+' 项待办':'计划尚未生成'}}</span>

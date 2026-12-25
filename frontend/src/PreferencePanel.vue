@@ -3,6 +3,7 @@ import {computed,ref,watch} from 'vue'
 import {kinds} from './period'
 import {columnNames,type Areas} from './preferences'
 import type {Workspace} from './tasks-workspace'
+import TagSettings from './TagSettings.vue'
 
 const props=defineProps<{data:Workspace;busy:boolean}>()
 const emit=defineEmits<{save:[action:string,fields:Record<string,unknown>,after:()=>void]}>()
@@ -48,8 +49,10 @@ function confirm(){
  <section class="surface preferences">
   <nav aria-label="设置分区"><a-button v-for="(title,k) in labels" :key="k" :aria-pressed="selected===k"
    :type="selected===k?'primary':'outline'" @click="selected=k;reset=undefined;conflict=false">{{title}}</a-button></nav>
-  <h2>{{labels[selected]}}设置</h2>
+  <h2>{{selected==='tags'?'任务标签':labels[selected]+'设置'}}</h2>
   <p v-if="conflict" role="alert">其他窗口已更新。当前输入已保留，请重新预览并核对最新值。</p>
+  <TagSettings v-show="selected==='tags'" :tags="data.tags" :disabled="reset!==undefined"
+   @save="(action,fields,after)=>emit('save',action,fields,after)"/>
   <form @submit.prevent="preview">
    <fieldset :disabled="reset!==undefined" class="fields">
     <template v-if="selected==='plan'">
@@ -64,7 +67,7 @@ function confirm(){
      <label>默认预计分钟<input type="number" min="1" v-model.number="form.task.estimate"></label>
      <label>默认权重<input type="number" step="any" required v-model.number="form.task.weight"></label>
     </template>
-    <p v-else-if="selected==='tags'">在下方管理标签。恢复时仅按建立顺序排列启用的标签，保留名称、颜色、停用状态及任务关联。</p>
+    <p v-else-if="selected==='tags'" class="tag-reset muted">恢复默认仅按创建顺序排列启用的标签，保留名称、颜色、停用状态及任务关联。</p>
     <template v-else-if="selected==='rule'">
      <label>默认提前天数<input type="number" required min="0" v-model.number="form.rule.lead"></label>
      <label>规则默认到期时间<input type="time" required v-model="form.rule.time"></label>
@@ -94,6 +97,8 @@ function confirm(){
  </section>
 </template>
 <style scoped>
+.preferences nav{margin-bottom:20px}
+.tag-reset{margin:0;border-top:var(--line);padding-top:16px}
 .preferences{overflow-wrap:anywhere;margin-bottom:16px}.preferences nav{display:flex;flex-wrap:wrap;gap:8px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;border:0;padding:0;min-width:0;margin:16px 0}
 .fields label,.fields summary{display:block;min-height:36px}.fields select,.fields input:not([type=checkbox]){display:block;width:100%;min-height:40px;box-sizing:border-box;border:var(--line);border-radius:6px;padding:6px}.fields>*{min-width:0}
 </style>

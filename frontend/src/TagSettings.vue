@@ -21,18 +21,19 @@ function retire(){
 }
 </script>
 <template>
- <section class="surface tags">
-  <h2>任务标签</h2>
-  <p>选择已有标签可调整名称、颜色和顺序。停用后保留原记录。</p>
-  <div class="options">
+ <fieldset class="tags" aria-label="任务标签">
+  <p class="muted">选择已有标签可调整名称、颜色和顺序。停用后保留原记录。</p>
+  <div v-if="tags.length" class="options">
    <button v-for="t in tags" :key="t.id" :style="{borderColor:t.color}" :disabled="!t.active" @click="edit(t)">
     {{t.name}}{{t.active?'':' · 已停用'}}
    </button>
   </div>
   <form @submit.prevent="save">
-   <label>标签名称<input v-model="name" maxlength="60" required></label>
-   <label>标签颜色<input type="color" v-model="color"></label>
-   <label>显示顺序<input type="number" v-model.number="order" required></label>
+   <div class="tag-fields">
+    <label>标签名称<input v-model="name" maxlength="60" required></label>
+    <label>标签颜色<input type="color" v-model="color"></label>
+    <label>显示顺序<input type="number" v-model.number="order" required></label>
+   </div>
    <p v-if="message" role="alert">{{message}}</p>
    <div class="options"><a-button html-type="submit" type="primary">{{id?'更新标签':'新增标签'}}</a-button>
     <a-button v-if="id" @click="edit()">取消编辑</a-button></div>
@@ -41,10 +42,14 @@ function retire(){
     <a-button status="danger" @click="retire">{{target?'合并标签':'停用标签'}}</a-button>
    </template>
   </form>
- </section>
+ </fieldset>
 </template>
 <style scoped>
-.tags{margin-bottom:16px}.options{display:flex;flex-wrap:wrap;gap:8px}
+.tags{min-width:0;margin:0;padding:0;border:0}.options{display:flex;flex-wrap:wrap;gap:8px}
 button{min-height:38px;overflow-wrap:anywhere;cursor:pointer}.options button:not(.arco-btn){border:0;border-left:5px solid;padding:8px}
-form,label{display:grid;gap:8px;min-width:0;max-width:440px;margin:8px 0}input,select{min-height:38px;width:100%;min-width:0}
+form{display:grid;gap:16px;margin-top:16px;justify-items:start;grid-template-columns:minmax(0,1fr)}
+.tag-fields{display:grid;width:100%;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}
+label{display:grid;gap:4px;min-width:0;width:100%}
+input,select{min-height:40px;width:100%;min-width:0;border:var(--line);border-radius:6px;padding:6px;box-sizing:border-box}
+input[type=color]{cursor:pointer;padding:3px}
 </style>
